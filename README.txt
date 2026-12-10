@@ -1,3 +1,5 @@
+CURRENT SCOPE: NEW independent TrovenWPP installation at https://wpp.troven.com.br. Read DOKPLOY.txt. Prior instructions about reusing existing services/volumes are superseded. Current Compose creates separate database, Redis and sessions. Generated private Environment is delivered outside Git.
+
 CURRENT PANEL GUIDE: read DOKPLOY.txt. docker-compose.dokploy.yml matches the supplied production service layout and builds from a pinned Git commit. Keep existing Dokploy Environment and project identity. The prior minimal external-volume Compose example below is superseded.
 
 UPDATE 2026-12-10 — PANEL BUILD

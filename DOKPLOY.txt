@@ -1,17 +1,21 @@
-TROVENWPP — EXISTING DOKPLOY PANEL INSTALLATION
+TROVENWPP — NEW INDEPENDENT INSTALLATION
 
-Use the existing Docker Compose service, in Compose mode (not Stack).
-Keep its project/service identity, Environment, domain and Dokploy settings. Do not create a second service with these volume short names: it would get new project-scoped volumes.
+Create a NEW Dokploy project TrovenWPP and Docker Compose service. Compose mode, not Stack. Source GitHub: TrovenDev/trovenwpp, branch main, Compose path ./docker-compose.yml. Authorize repository access if private. Disable Auto Deploy during validation.
 
-1. Save a protected copy of current Compose and Environment and take consistent backups of PostgreSQL and instance/Redis volumes through available backup facilities. Verify restoration and preserve current image for rollback.
-2. In the existing service's Compose editor, paste docker-compose.dokploy.yml. This builds directly from the Git repository pinned to commit b93d19dd4d9bf8b6f35a58bbb670d57b00adb497. That revision includes the Dockerfile/patch, even though the panel example itself is published in a later commit. No GitHub registry image is required. Git must be accessible to the Docker builder; a private repo requires configured build access. All service names, mount destinations, image versions for DB/Redis and environment variable names match the supplied installation.
-3. Keep the existing Environment. Do NOT replace it with .env.example: that file deliberately omits all credentials. Keep existing valid DATABASE_CONNECTION_URI, API key, Typebot token, R2 keys and R2 endpoint. If DATABASE_CONNECTION_URI truly equals postgres:, it is invalid. For the provided service and DB/user use postgresql://postgresql:YOUR_EXISTING_DB_PASSWORD@evolution-postgres:5432/evolution?schema=public, keeping the actual existing schema if different. Changing POSTGRES_PASSWORD in Compose does not change a password in an initialized database. The real R2 endpoint must include the account identifier; recover the existing valid endpoint from the panel or Cloudflare. No credentials are stored in Git.
-4. Keep evo.troven.com.br pointing to evolution-api port 8080. Domain labels/network managed by Dokploy must remain applied. Compose build context fetches code only, never VPS secrets.
-5. Review build and actual-image compatibility before agreed rollout. This workstation has no Docker; image build/startup and 120-minute stability validation remain unperformed. If the panel combines build and deployment, clicking Deploy is a production deployment, not a build-only validation. Use an isolated test service/account/data for validation if a separate build is unavailable.
-6. Once deployment is agreed, deploy the existing service. Verify same three volumes are attached, Troven and Sistema Troven reconnect, then test sending/receiving text/media/buttons/lists and webhooks. Observe status traffic past 120 minutes, preferably 24 hours. Keep only one consumer for each WhatsApp session.
+Environment: paste the private trovenwpp-dokploy.env supplied outside Git. It contains ready-to-use newly generated API/database credentials and SERVER_URL=https://wpp.troven.com.br. No other variables required for this baseline. Keep the private file safe. The repository .env.example omits credentials intentionally. Do not change POSTGRES_PASSWORD after DB initialization without changing the actual PostgreSQL role and connection configuration together.
 
-Rollback in the same panel: remove build block, restore image evoapicloud/evolution-api:2.4.0-rc2 (prefer original recorded digest), retain all Environment/volumes/domain settings and redeploy only Evolution where the UI permits. Never delete volumes. Do not restore stale DB/session backups automatically.
+Domain: wpp.troven.com.br; service evolution-api; container port 8080; HTTP upstream with HTTPS certificate enabled. Set DNS A to this VPS IP. Set AAAA only if IPv6 is configured. Keep evo.troven.com.br and its original service unchanged.
 
-Git source alternative: docker-compose.yml uses context: . and is for selecting this repository/branch main in the Git source UI. Changing the source of an existing service must preserve its Dokploy identity/project name and volumes. The Raw editor with docker-compose.dokploy.yml avoids a source migration.
+The Compose creates a NEW DB trovenwpp with user troven, a separate Redis with persistence, and three project-scoped troven-* volumes. No current instance/session or database is reused. Use new test WhatsApp instances; do not pair current production accounts without planning the account cutover separately.
 
-Security: a database password was shared in chat; do not commit it. Arrange rotation separately, updating the actual PostgreSQL role and URI together; editing POSTGRES_PASSWORD alone will not rotate it.
+Chatwoot, Typebot and S3 are disabled for the new baseline. Configure their new credentials and explicitly enable each when needed. The previously shared credentials were not committed. DB/Redis are not published on host ports.
+
+After reviewing and agreeing test deployment, Deploy builds and starts this new stack. The build has not run in this development environment (no Docker engine). Check logs for patch success, expected Evolution/Baileys versions and normal DB/Redis/startup behavior. The patch build aborts on incompatible source layout. PostgreSQL/Redis health checks are included.
+
+Open https://wpp.troven.com.br/manager if the upstream image exposes its manager. API authentication uses AUTHENTICATION_API_KEY from the private Environment. Existing upstream licensing/access requirements still apply; no license bypass or custom Troven frontend is implemented. This is a Troven-managed derivative of Evolution 2.4.0-rc2 with Baileys rc.9 and a status ACK patch.
+
+Validate send/receive text/media/buttons/lists, incoming webhooks when configured, offline backlog and live statuses with a dedicated test account. Observe at least 120 minutes with actual status traffic, preferably 24h. Synthetic patch tests pass; actual image build/startup/socket integration/live stability remain pending.
+
+Rollback: stop only this NEW TrovenWPP service, preserving its volumes for diagnosis. Existing Evolution is untouched. Do not delete volumes or mix new data with the old installation.
+
+Alternative Raw Compose: docker-compose.dokploy.yml builds remotely from pinned patch commit b93d19dd4d9bf8b6f35a58bbb670d57b00adb497. Prefer GitHub Source if repository authentication is needed.
