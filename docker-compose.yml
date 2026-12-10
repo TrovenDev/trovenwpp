@@ -4,9 +4,6 @@ services:
     image: troven/evolution-api:2.4.0-rc2-status-ack.1
     build:
       context: .
-      args:
-        BASE_IMAGE: ${BASE_IMAGE:?Set installed image RepoDigest}
-        ORIGINAL_SHA256: ${ORIGINAL_SHA256:?Set original JS hash}
     restart: unless-stopped
     environment:
       SERVER_TYPE: http

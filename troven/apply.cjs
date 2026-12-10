@@ -21,16 +21,17 @@ function transform(source) {
 }
 if (require.main === module) {
   const [root, hash, base] = process.argv.slice(2);
-  if (!/^[a-f0-9]{64}$/.test(hash || '')) throw Error('Original SHA256 required');
+  if (hash !== 'auto' && !/^[a-f0-9]{64}$/.test(hash || '')) throw Error('Original SHA256 required');
   if (!/^evoapicloud\/evolution-api@sha256:[a-f0-9]{64}$/.test(base || '')) throw Error('Installed image RepoDigest required');
   const ev = JSON.parse(fs.readFileSync(root + '/package.json')).version;
   const ba = JSON.parse(fs.readFileSync(root + '/node_modules/baileys/package.json')).version;
   if (!['2.4.0','2.4.0-rc2'].includes(ev) || ba !== '7.0.0-rc.9') throw Error('Version mismatch');
   const target = root + '/node_modules/baileys/lib/Socket/messages-recv.js';
   const original = fs.readFileSync(target);
-  if (sha(original) !== hash) throw Error('Original SHA256 mismatch');
+  if (hash === 'auto' && base !== 'evoapicloud/evolution-api@sha256:b4a18ed5213d34a0845f841ba9afae1b67940457d021b42af863eae67dc2cfbd') throw Error('Automatic hashing requires the Troven pinned base');
+  if (hash !== 'auto' && sha(original) !== hash) throw Error('Original SHA256 mismatch');
   const patched = transform(original.toString('utf8'));
   fs.writeFileSync(target, patched);
-  fs.writeFileSync('/opt/troven/build-manifest.json', JSON.stringify({base,evolution:ev,baileys:ba,patch:'status-ack-v1',before:hash,after:sha(patched)}, null, 2));
+  fs.writeFileSync('/opt/troven/build-manifest.json', JSON.stringify({base,evolution:ev,baileys:ba,patch:'status-ack-v1',before:sha(original),after:sha(patched)}, null, 2));
 }
 module.exports = {transform};
