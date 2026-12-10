@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/evolution-foundation/evolution-api",
+  "tag": "2.4.0-rc2",
+  "commit": "5624bdaea81c58e4db60fe2a3a8de7c48bba1e60",
+  "baileys": "7.0.0-rc.9",
+  "modifiedFiles": [
+    "backend/src/api/routes/index.router.ts",
+    "backend/src/api/routes/view.router.ts"
+  ],
+  "originalFrontend": "backend/manager/dist (preserved as upstream artifact; not shipped as Troven UI)",
+  "trovenFrontend": "console/",
+  "license": "backend/LICENSE"
+}

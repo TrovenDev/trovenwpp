@@ -1,4 +1,13 @@
 *
 !Dockerfile
+!backend/
+!backend/**
+!console/
+!console/**
 !troven/
 !troven/**
+backend/.git
+backend/node_modules
+backend/.env
+backend/.env.*
+!backend/.env.example

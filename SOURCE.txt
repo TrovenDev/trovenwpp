@@ -1,0 +1,29 @@
+TROVEN WPP — SOURCE DEVELOPMENT BRANCH
+
+Branch troven-source is separate from main. Main remains the tested-by-user overlay configuration. No deploy, auto-deploy activation or VPS mutation is performed by publishing this branch.
+
+backend/ imports the complete upstream tree from Evolution API tag 2.4.0-rc2, commit 5624bdaea81c58e4db60fe2a3a8de7c48bba1e60. Original LICENSE and notices remain. The source lockfile keeps Baileys 7.0.0-rc.9. Files changed by Troven carry modification notices. Future backend work belongs in backend/src; lockfile changes need review. The upstream manager is compiled assets only, not editable frontend sources.
+
+console/ is an original Troven frontend with editable HTML/CSS/JS, using official SVGs from https://marca.troven.com.br/nova-logo/svg/ and the brand guide colors/fonts (Inter/Unbounded). API key is only held in tab memory, never persisted in localStorage or cookies. It is an administrator console, not user/password or tenant account management. Reload requires entering the key again.
+
+Features: authenticate against fetchInstances; list/search real API connections; create a Baileys instance; fetch and display QR code; poll connection state; remove an instance with confirmation; send text, reply buttons (up to 3), or list (up to 10 items); configuration/credits view; responsive layout. No fake production metrics, chats inbox, campaign system, delivery monitoring or integration editor is claimed. A successful send response means API acceptance, not confirmed delivery.
+
+Dockerfile now builds the backend from backend/ and copies the ORIGINAL Troven console into /evolution/manager/dist in the final image. It does not use the prebuilt Evolution image. Original frontend sources/assets and license remain in backend/ for provenance, but original compiled manager is not copied to the runtime. Existing upstream licensing middleware/access is not removed or bypassed. Browser navigation at / redirects to /manager/, JSON API response stays available. Backend branding inside API metadata is retained where unchanged.
+
+Troven status ACK patch runs after npm ci, validates installed versions and applies status-only live/offline handling; records hashes in /opt/troven/build-manifest.json. npm ci preserves upstream patches, including its preexisting rc.6-named patch; compatibility with the rc.9 installed package must be checked during build. The source build still requires actual Docker/startup/integration verification. No DB schema change was made.
+
+Local verification:
+node troven/verify.cjs
+node --check console/assets/app.js
+node tools/preview.cjs --mock
+Preview: http://127.0.0.1:4187/manager/ with fake key troven-preview. Preview never reaches a WhatsApp account. Mock QR is a 1px fixture, not a pairing QR. Use the actual deployed API for pairing, delivery, backlog and stability tests. Do not expose preview server publicly.
+
+Dokploy candidate rollout AFTER review/testing/agreement: select branch troven-source, use docker-compose.yml in the NEW Troven project, preserve the private Environment already generated. Domain remains wpp.troven.com.br, service evolution-api port 8080. Disable Auto Deploy while developing. Deploy builds source and may run the inherited startup DB migrations; preserve backup of the new stack before replacing it. Rollback branch main/image baseline with the same new-stack volumes only if schema compatibility is confirmed.
+
+Required before release: actual source Docker build, lint/type checks, live API/QR tests, buttons/list delivery checks, >120 minute status traffic observation. Finish visual polish and upstream license/attribution review before general distribution. Credits already disclose Evolution usage in administrator settings; original licenses are preserved.
+
+Additional verification: node troven/verify-rc9.cjs validates the exact npm rc9 tarball integrity against the original lock, executes actual sendMessageAck/processNode/offline queue code in a VM with mocked transport, and checks ACK fields, ordering and continuation after failure. Local artifacts under validation/ are not committed. Activation UI uses the existing public /license/register and /license/activate protocol; it does not bypass licensing.
+
+Node 24 Alpine build/runtime base is pinned by registry digest 0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4. Alpine OS package repositories still evolve; full bit-for-bit reproducibility is not claimed. The dependency lockfile is unchanged, including its upstream root metadata version 2.3.7; package.json and source tag identify rc2/2.4.0.
+
+Local verification completed: invalid-key rejection, valid-key login, instance create + QR rendering, text/reply-button/list payloads against mock API, mobile width 390px without horizontal overflow, reload returning to login, zero browser console entries. Real rc9 integrity/ACK/offline queue test passed. The inherited waveform patch also passes git apply --check after LF normalization. No real WhatsApp messages were sent.

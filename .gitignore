@@ -6,3 +6,8 @@
 *.tar
 *.dump
 node_modules/
+
+upstream-source/
+troven-brand-reference.html
+
+validation/

@@ -1,6 +1,6 @@
 services:
   evolution-api:
-    image: trovenwpp:2.4.0-rc2-status-ack.1
+    image: trovenwpp:source-dev
     build:
       context: .
       dockerfile: Dockerfile

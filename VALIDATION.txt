@@ -1,0 +1,14 @@
+Troven source candidate — 2026-12-10
+PASS node --check console/assets/app.js
+PASS node --check troven/apply-source.cjs
+PASS node troven/verify.cjs (synthetic guards and status routing)
+PASS node troven/verify-rc9.cjs (locked npm integrity; real ACK fields and offline queue code with mocked transport)
+PASS inherited waveform patch applicability against rc9 with Linux LF line endings
+PASS browser mock flows: invalid/valid key, list, creation, QR image rendering, text/buttons/list payloads
+PASS mobile viewport width: 390 / document scroll width: 390
+PASS browser reload clears authentication; localStorage empty
+PASS browser console: zero entries observed
+PASS 381 upstream files imported; intended source changes only index.router.ts and view.router.ts (Git normalizes CRLF/LF)
+PENDING full Docker source build, npm ci/prisma/type-check/lint, actual API activation/startup, pairing, actual message delivery and >120 minute status stability
+No VPS changes or deployment executed.
+PASS npm ci --ignore-scripts --dry-run --no-audit --no-fund: lock/package consistency; no install scripts or real build executed.
