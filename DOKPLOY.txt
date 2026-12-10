@@ -1,0 +1,27 @@
+TrovenWPP — Evolution 2.4.0-rc2 + Baileys rc.9
+
+RECOMMENDED: update the existing Dokploy Compose service.
+Keep the current Compose/environment, DB/Redis URLs and all options for integrations, licensing, webhooks, volumes, labels and networks. The provided minimal Compose is a reference, not a complete copy of your current installation. No current Compose or .env has been received/reviewed.
+
+1. Collect digest/hash with sh collect-readonly.sh on the VPS. Copy the original JS for diff review. Confirm the pristine digest image has that same hash. Do not replace the base with 2.3.8. Use the existing image digest even if the registry tag changes.
+2. Clone this repository on a build host/VPS, fill local .env from .env.example (chmod 600 .env), then build without starting a service:
+   docker compose build evolution-api
+   This reads build args from .env. It does not deploy. Dockerfile keeps the base entrypoint and dependencies. Review build manifest and patched file. Run integration tests and 120-minute status-traffic validation with an isolated test account/DB/Redis.
+3. For the same Docker daemon, the built local image is troven/evolution-api:2.4.0-rc2-status-ack.1. Before deploying, preferably push it to your registry, capture RepoDigest and use that immutable digest. If using only a local image, ensure Dokploy does not attempt a registry pull and that build/deploy use the same daemon. A remote build server needs a registry.
+4. After tested and agreed, in the EXISTING Dokploy Compose replace only evolution-api image with the Troven digest. Preserve all other settings. Back up first (see README.txt), retain original image digest for rollback. Configure the domain to service evolution-api port 8080 with HTTPS if not already configured. Do not publish the port directly to the Internet.
+
+ALTERNATIVE: Git build in Dokploy.
+Use Docker Compose mode, not Swarm Stack (Stack does not build). Select repository https://github.com/TrovenDev/trovenwpp.git, branch main, compose path ./docker-compose.yml. Disable automatic deployments during validation. Set Environment from .env.example with real values. The reference Compose explicitly injects runtime values; UI variables alone are not injected automatically.
+The reference reuses an EXTERNAL instances volume and EXTERNAL network, and requires existing PostgreSQL/Redis on that network. It does not create a new DB or Redis. Preserve actual database schema, client name, Redis prefix, index and save-instances setting from the current environment. URI-encode passwords in connection strings.
+Add all existing application environment options and additional mounts from the current Compose before deploying. Confirm PostgreSQL/Redis are reachable and healthy. Use a separate volume, DB/schema, Redis prefix and a dedicated WhatsApp account for testing. Never start production credentials in a second container.
+Migrating to a new Dokploy service can change container/network names: use actual external volume names, not Compose short names; configure the domain/network through Dokploy. Stop the old Evolution container immediately before agreed cutover so two copies never share sessions. Do not stop PostgreSQL/Redis. Keep the old service available for rollback but do not run it alongside the new one.
+
+ROLLBACK
+Restore the previous image digest in the existing Dokploy service and recreate only Evolution, preserving volumes/environment. Never down -v. Restore DB/session backups only when recovery is necessary and agreed.
+
+PENDING
+No Docker build, actual-image integration or live stability test has been performed in this workstation. Publishing this repository does not make the candidate production-validated. See README.txt for release and license gates.
+
+References
+https://docs.dokploy.com/docs/core/docker-compose
+https://raw.githubusercontent.com/evolution-foundation/evolution-api/2.4.0-rc2/.env.example

@@ -1,0 +1,41 @@
+# Existing PostgreSQL/Redis must be reachable through EXTERNAL_NETWORK.
+services:
+  evolution-api:
+    image: troven/evolution-api:2.4.0-rc2-status-ack.1
+    build:
+      context: .
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:?Set installed image RepoDigest}
+        ORIGINAL_SHA256: ${ORIGINAL_SHA256:?Set original JS hash}
+    restart: unless-stopped
+    environment:
+      SERVER_TYPE: http
+      SERVER_PORT: "8080"
+      SERVER_URL: ${SERVER_URL:?Set HTTPS URL}
+      AUTHENTICATION_API_KEY: ${AUTHENTICATION_API_KEY:?Set API key}
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: ${DATABASE_CONNECTION_URI:?Set existing DB URI}
+      DATABASE_CONNECTION_CLIENT_NAME: ${DATABASE_CONNECTION_CLIENT_NAME:-evolution_exchange}
+      CACHE_REDIS_ENABLED: "true"
+      CACHE_REDIS_URI: ${CACHE_REDIS_URI:?Set Redis URI}
+      CACHE_REDIS_PREFIX_KEY: ${CACHE_REDIS_PREFIX_KEY:?Keep original prefix}
+      CACHE_REDIS_SAVE_INSTANCES: ${CACHE_REDIS_SAVE_INSTANCES:-false}
+      CACHE_LOCAL_ENABLED: "false"
+      LOG_LEVEL: ERROR,WARN,INFO,LOG
+      LOG_BAILEYS: error
+      DEL_INSTANCE: "false"
+    expose:
+      - "8080"
+    volumes:
+      - evolution_instances:/evolution/instances
+    networks:
+      - existing
+volumes:
+  evolution_instances:
+    external: true
+    name: ${INSTANCES_VOLUME:?Set existing instances volume name}
+networks:
+  existing:
+    external: true
+    name: ${EXTERNAL_NETWORK:?Set reachable existing network}

@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+*.installed.js
+*.installed
+*.tar
+*.dump
+node_modules/
