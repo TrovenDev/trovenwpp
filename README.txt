@@ -1,3 +1,5 @@
+CURRENT PANEL GUIDE: read DOKPLOY.txt. docker-compose.dokploy.yml matches the supplied production service layout and builds from a pinned Git commit. Keep existing Dokploy Environment and project identity. The prior minimal external-volume Compose example below is superseded.
+
 UPDATE 2026-12-10 — PANEL BUILD
 BASE_IMAGE and ORIGINAL_SHA256 are no longer required environment variables. Dockerfile pins the public rc2 registry index digest evoapicloud/evolution-api@sha256:b4a18ed5213d34a0845f841ba9afae1b67940457d021b42af863eae67dc2cfbd. The original file hash is captured automatically from that immutable base, with version/layout guards. This public digest has NOT been compared with the image currently running on the VPS. Previous instructions requiring digest/hash collection apply only to verifying installed-image equivalence, not to the default build. Docker build and real-image validation remain pending. Keep current VPS credentials, volumes and integrations.
 
