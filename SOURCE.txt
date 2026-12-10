@@ -1,6 +1,6 @@
-TROVEN WPP — SOURCE DEVELOPMENT BRANCH
+TROVEN WPP — SOURCE DEVELOPMENT ON MAIN
 
-Branch troven-source is separate from main. Main remains the tested-by-user overlay configuration. No deploy, auto-deploy activation or VPS mutation is performed by publishing this branch.
+All ongoing development and publication use main, as requested. Main builds the source backend and original Troven UI. A push can trigger Dokploy if Auto Deploy is enabled; publishing does not prove deployment success.
 
 backend/ imports the complete upstream tree from Evolution API tag 2.4.0-rc2, commit 5624bdaea81c58e4db60fe2a3a8de7c48bba1e60. Original LICENSE and notices remain. The source lockfile keeps Baileys 7.0.0-rc.9. Files changed by Troven carry modification notices. Future backend work belongs in backend/src; lockfile changes need review. The upstream manager is compiled assets only, not editable frontend sources.
 
@@ -18,7 +18,7 @@ node --check console/assets/app.js
 node tools/preview.cjs --mock
 Preview: http://127.0.0.1:4187/manager/ with fake key troven-preview. Preview never reaches a WhatsApp account. Mock QR is a 1px fixture, not a pairing QR. Use the actual deployed API for pairing, delivery, backlog and stability tests. Do not expose preview server publicly.
 
-Dokploy candidate rollout AFTER review/testing/agreement: select branch troven-source, use docker-compose.yml in the NEW Troven project, preserve the private Environment already generated. Domain remains wpp.troven.com.br, service evolution-api port 8080. Disable Auto Deploy while developing. Deploy builds source and may run the inherited startup DB migrations; preserve backup of the new stack before replacing it. Rollback branch main/image baseline with the same new-stack volumes only if schema compatibility is confirmed.
+Dokploy candidate rollout AFTER review/testing/agreement: select branch main, use docker-compose.yml in the NEW Troven project, preserve the private Environment already generated. Domain remains wpp.troven.com.br, service evolution-api port 8080. Disable Auto Deploy while developing. Deploy builds source and may run the inherited startup DB migrations; preserve backup of the new stack before replacing it. Rollback to previously tested commit 8636e2c or its built image baseline with the same new-stack volumes only if schema compatibility is confirmed.
 
 Required before release: actual source Docker build, lint/type checks, live API/QR tests, buttons/list delivery checks, >120 minute status traffic observation. Finish visual polish and upstream license/attribution review before general distribution. Credits already disclose Evolution usage in administrator settings; original licenses are preserved.
 

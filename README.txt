@@ -1,3 +1,5 @@
+CURRENT PUBLICATION POLICY: main is the working and publishing branch. Main contains the source backend and original Troven console. Read SOURCE.txt and DOKPLOY.txt; earlier branch/overlay instructions below are historical.
+
 TROVEN SOURCE DEVELOPMENT: read SOURCE.txt first. This branch builds from backend/ and includes console/ as original Troven UI. The diagnostic/deployment history below describes older overlay revisions and is superseded on this branch.
 
 CURRENT SCOPE: NEW independent TrovenWPP installation at https://wpp.troven.com.br. Read DOKPLOY.txt. Prior instructions about reusing existing services/volumes are superseded. Current Compose creates separate database, Redis and sessions. Generated private Environment is delivered outside Git.

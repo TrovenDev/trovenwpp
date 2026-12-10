@@ -2,7 +2,7 @@ services:
   evolution-api:
     image: trovenwpp:source-dev
     build:
-      context: https://github.com/TrovenDev/trovenwpp.git#troven-source
+      context: https://github.com/TrovenDev/trovenwpp.git#main
       dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
