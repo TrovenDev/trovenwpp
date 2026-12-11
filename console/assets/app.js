@@ -30,7 +30,7 @@ function signOut() {
   currentUser = null; instances = []; qrName = ''; setLoginMode(false);
   clearInterval(qrTimer); clearInterval(refreshTimer);
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
-  $('workspace').hidden = true; $('login').hidden = false;
+  $('session-loading').hidden = true; $('workspace').hidden = true; $('login').hidden = false;
   $('instance-list').replaceChildren(); $('send-instance').replaceChildren();
   $('qr-body').replaceChildren(); $('message-form').reset(); $('create-form').reset();
   $('message-type').dispatchEvent(new Event('change')); $('send-result').textContent = '';
@@ -164,7 +164,7 @@ async function accountRequest(path, method='GET', body) {
 }
 async function enterWorkspace(user) {
   currentUser=user;await loadInstances();
-  $('login').hidden=true;$('workspace').hidden=false;$('login-password').value='';$('setup-key').value='';
+  $('session-loading').hidden=true;$('login').hidden=true;$('workspace').hidden=false;$('login-password').value='';$('setup-key').value='';
   $('account-name').textContent=user.name;$('team-nav').hidden=!['owner','admin'].includes(user.role);
   $('api-address').textContent=location.origin;$('mcp-address').textContent=location.origin+'/mcp';showView('connections');
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!document.hidden)loadInstances().catch(error=>{if(currentUser)notify(error.message,true);});},30000);
@@ -180,14 +180,27 @@ $('login-form').onsubmit=event=>{
 };
 $('logout').onclick=()=>busy($('logout'),async()=>{await accountRequest('/logout','POST',{});signOut();});
 async function initializeAccount() {
+  currentUser=null;
+  $('login').hidden=true;$('workspace').hidden=true;$('session-loading').hidden=false;
+  $('session-loading').setAttribute('aria-busy','true');
+  $('session-loading-label').hidden=false;$('session-loading-error').hidden=true;$('session-loading-retry').hidden=true;
   try {
-    const status=await accountRequest('/status');setLoginMode(status.setupRequired);
-    if(!status.setupRequired){
-      try{const data=await accountRequest('/me');await enterWorkspace(data.user);}
-      catch(error){if(error.status!==401)throw error;}
-    }
-  }catch(error){$('login-error').textContent=error.message;$('login-submit-label').textContent='Tentar novamente';$('login-submit').disabled=true;const retry=node('button','Tentar novamente','secondary');retry.type='button';retry.onclick=()=>{retry.remove();initializeAccount();};$('login-error').append(retry);}
+    let user;
+    try{user=(await accountRequest('/me')).user;}
+    catch(error){if(error.status!==401)throw error;}
+    if(user){await enterWorkspace(user);return;}
+    const status=await accountRequest('/status');
+    setLoginMode(status.setupRequired);
+    $('session-loading').hidden=true;$('login').hidden=false;
+  }catch(error){
+    $('session-loading-label').hidden=true;
+    $('session-loading-error').textContent='Não foi possível carregar seu espaço. Confira sua conexão e tente novamente.';
+    $('session-loading-error').hidden=false;$('session-loading-retry').hidden=false;
+  }finally{
+    $('session-loading').setAttribute('aria-busy','false');
+  }
 }
+$('session-loading-retry').onclick=initializeAccount;
 $('new-instance').onclick=openCreate;
 $('refresh').onclick=()=>busy($('refresh'),loadInstances);
 $('search').oninput=renderInstances;
