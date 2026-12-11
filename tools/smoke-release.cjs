@@ -36,7 +36,7 @@ async function call(path, method = 'GET', body, authenticated = true) {
   assert.equal(denied.response.status, 401);
   const ui = await call('/manager/');
   assert(ui.text.includes('Troven WPP')); assert(ui.text.includes('lucide.svg'));
-  assert(!ui.text.includes('activation-code')); assert(ui.text.includes('webhook-dialog'));
+  assert(!ui.text.includes('activation-code')); assert(ui.text.includes('webhook-form'));
   assert.equal((await call('/license/status')).response.status, 404);
   const spec = await call('/docs/openapi.json');
   assert.equal(spec.response.status, 200);

@@ -1,10 +1,427 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Troven WPP · Conexões</title><link rel="icon" href="/manager/assets/favicon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/manager/assets/app.css"><script defer src="/manager/assets/app.js"></script></head>
-<body><section id="session-loading" class="session-loading" role="status" aria-live="polite" aria-busy="true"><img src="/manager/assets/troven-positivo.svg" alt="Troven" width="150"><svg class="icon spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="/manager/assets/lucide.svg#loader-circle"></use></svg><p id="session-loading-label">Preparando seu espaço…</p><p id="session-loading-error" class="error" role="alert" hidden></p><button id="session-loading-retry" class="secondary" type="button" hidden>Tentar novamente</button></section><noscript><p>Ative o JavaScript para acessar o painel Troven.</p></noscript><section id="login" class="login" hidden><div class="intro"><img class="brand" src="/manager/assets/troven-negativo.svg" alt="Troven"><span class="eyebrow">WPP · CONEXÕES QUE MOVEM</span><h1>Seu WhatsApp.<br>Uma nova<br><span>possibilidade.</span></h1><p>Conecte seus números e aproxime as conversas que fazem seu negócio acontecer.</p><img class="login-illustration" src="/manager/assets/conversations.svg" alt="" aria-hidden="true"><small>TECNOLOGIA QUE ENCAIXA NO SEU NEGÓCIO.</small></div><div class="access"><form id="login-form"><span class="eyebrow">SEU ESPAÇO DE CONEXÃO</span><h2 id="login-title">Bem-vindo de volta.</h2><p id="login-description">Entre com sua conta da equipe Troven.</p><label id="setup-name-label" hidden>Seu nome<input id="login-name" autocomplete="name" maxlength="100"></label><label for="login-email">E-mail</label><input id="login-email" type="email" required autocomplete="username" maxlength="254" placeholder="voce@empresa.com.br"><label for="login-password">Senha</label><input id="login-password" type="password" required autocomplete="current-password" maxlength="128" placeholder="Sua senha"><label id="setup-key-label" hidden>Chave atual da API<input id="setup-key" type="password" autocomplete="off"><small>Usada uma única vez para autorizar o primeiro administrador.</small></label><button id="login-submit" class="primary" type="submit" disabled><span id="login-submit-label">Verificando acesso…</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/manager/assets/lucide.svg#arrow-up-right"></use></svg></button><p id="login-error" class="error" role="alert"></p><small id="login-help">Sua sessão fica ativa por até 30 dias, inclusive ao recarregar. As contas da equipe são criadas pelo administrador.</small></form></div></section>
-<div id="workspace" class="workspace" hidden><aside><img class="brand" src="/manager/assets/troven-negativo.svg" alt="Troven"><span class="product">WPP / CONSOLE</span><nav aria-label="Navegação principal"><button data-view="connections" class="active"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#layout-dashboard"></use></svg> <span>Conexões</span></button><button data-view="messages"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#send"></use></svg> <span>Enviar mensagem</span></button><button data-view="settings"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#settings"></use></svg> <span>Configurações</span></button><button data-view="team" id="team-nav" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/manager/assets/lucide.svg#users"></use></svg><span>Equipe</span></button><a href="/docs/" target="_blank" rel="noopener noreferrer"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/manager/assets/lucide.svg#book-open"></use></svg><span>Documentação</span></a></nav><div class="aside-foot"><span class="eyebrow">VAMOS MAIS LONGE.</span><p>Boas conversas.<br>Novas possibilidades.</p><button id="logout" class="ghost">Sair do painel <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#arrow-up-right"></use></svg></button></div></aside><div class="content"><header><span>Troven WPP <b>/</b> <span id="breadcrumb">Conexões</span></span><span class="admin"><i></i><span id="account-name">Equipe Troven</span></span></header><main><div id="notice" role="status" aria-live="polite" hidden></div>
-<section id="connections" class="view"><div class="page-heading"><div><span class="eyebrow">CADA CONEXÃO, UMA POSSIBILIDADE</span><h1>Suas conexões<span>.</span></h1><p>Seus números de WhatsApp, juntos no mesmo lugar.</p></div><button id="new-instance" class="primary"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#plus"></use></svg> Nova conexão</button></div><div class="stats"><article><span>Total de conexões</span><strong id="total">—</strong><small>Números cadastrados</small></article><article><span>Conectadas</span><strong id="connected">—</strong><small>Prontas para conversar</small></article><article class="accent-card"><span>Seu próximo passo</span><h3>Conecte.<br>Converse. Cresça.</h3><span class="corner"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#arrow-up-right"></use></svg></span></article></div><div class="section-heading"><h2>Seus números</h2><div class="tools"><input id="search" aria-label="Buscar conexão" placeholder="Buscar conexão…"><button id="refresh" class="secondary"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#refresh-cw"></use></svg> Atualizar</button></div></div><div id="instance-list" class="instance-grid" aria-live="polite"></div><p id="updated" class="muted"></p></section>
-<section id="messages" class="view" hidden><div class="page-heading"><div><span class="eyebrow">COMECE UMA CONVERSA</span><h1>Envie possibilidades<span>.</span></h1><p>Teste mensagens com uma conexão ativa e um número autorizado.</p></div></div><form id="message-form" class="panel message-form"><div class="form-row"><label>Conexão<select id="send-instance" required></select></label><label>Número de destino<input id="number" required inputmode="numeric" pattern="[0-9]{8,15}" placeholder="5511999999999"><small>DDI + DDD + número, somente dígitos.</small></label></div><label>Formato<select id="message-type"><option value="sendText">Texto</option><option value="sendButtons">Botões</option><option value="sendList">Lista</option></select></label><label id="text-label">Mensagem<textarea id="message-text" rows="5" required placeholder="Sua próxima boa conversa começa aqui."></textarea></label><div id="interactive-fields" hidden><div class="form-row"><label>Título<input id="message-title" maxlength="120"></label><label>Texto do botão da lista<input id="list-button" value="Ver opções" maxlength="40"></label></div><label>Descrição<textarea id="description" rows="2"></textarea></label><label id="items-label" for="items">Opções, uma por linha</label><textarea id="items" rows="4" placeholder="Conhecer os serviços&#10;Falar com a equipe"></textarea><small>Até três botões de resposta ou dez itens de lista.</small></div><button type="submit" class="primary">Enviar mensagem <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#arrow-up-right"></use></svg></button><p id="send-result" role="status"></p></form></section>
-<section id="settings" class="view" hidden><div class="page-heading"><div><span class="eyebrow">DO SEU JEITO</span><h1>Seu espaço<span>.</span></h1><p>Informações da instalação e acesso à API.</p></div></div><article class="panel"><h2>Troven WPP</h2><dl><dt>Endereço da API</dt><dd id="api-address"></dd><dt>Autenticação</dt><dd>Painel: e-mail e senha · Integrações: cabeçalho apikey</dd><dt>Documentação da API</dt><dd><a href="/docs/" target="_blank" rel="noopener noreferrer">Abrir documentação <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/manager/assets/lucide.svg#book-open"></use></svg></a></dd><dt>MCP</dt><dd id="mcp-address"></dd><dt>Autenticação MCP</dt><dd>Streamable HTTP · cabeçalho apikey com sua chave Troven</dd><dt>Interface</dt><dd>Console Troven · contas da equipe e sessão persistente</dd></dl><details><summary>Sobre e licenças</summary><p>Painel original desenvolvido para a Troven. Fork mantido pela Troven sobre a base Evolution API 2.4.0-rc2 e Baileys 7.0.0-rc.9, com autenticação local da Troven, correção de ACK de status e ícones Lucide. Licenças e avisos originais são preservados no repositório.</p><a href="https://github.com/TrovenDev/trovenwpp/tree/main" target="_blank" rel="noopener noreferrer">Código e licenças <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#arrow-up-right"></use></svg></a></details></article><article class="panel account-panel"><h2>Minha senha</h2><p>Ao alterar a senha, as outras sessões da sua conta serão encerradas.</p><form id="password-form"><label>Senha atual<input id="current-password" type="password" autocomplete="current-password" required maxlength="128"></label><label>Nova senha<input id="new-password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"><small>Entre 12 e 128 caracteres.</small></label><button class="primary" type="submit">Alterar minha senha</button><p id="password-result" role="status"></p></form></article></section>
-<section id="team" class="view" hidden><div class="page-heading"><div><span class="eyebrow">CRESÇA COM SUA EQUIPE</span><h1>Pessoas que conectam<span>.</span></h1><p>Todos acessam as mesmas instâncias Troven. Somente administradores gerenciam contas.</p></div><button id="new-user" class="primary">Criar conta</button></div><div id="team-list" class="team-list" aria-live="polite"></div><p id="team-error" class="error" role="alert"></p></section></main><footer>Troven WPP <span>Conexões que abrem possibilidades.</span></footer></div></div>
-<dialog id="create-dialog"><form id="create-form"><span class="eyebrow">UM NOVO COMEÇO</span><h2>Nova conexão</h2><p>Dê um nome para identificar este número.</p><label>Nome da conexão<input id="instance-name" required maxlength="60" placeholder="Ex.: Atendimento Troven"></label><label>Webhook da conexão (opcional)<input id="create-webhook-url" type="url" placeholder="https://seu-sistema.com/webhook"><small>Receba eventos de mensagens, envios e conexão. Você pode ajustar depois.</small></label><div class="dialog-actions"><button type="button" class="secondary" data-close="create-dialog">Cancelar</button><button class="primary" type="submit">Criar conexão <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#arrow-up-right"></use></svg></button></div><p id="create-error" class="error" role="alert"></p></form></dialog>
-<dialog id="qr-dialog"><div class="qr-heading"><h2>Conecte seu WhatsApp</h2><button type="button" class="secondary" data-close="qr-dialog" aria-label="Fechar QR code"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#x"></use></svg></button></div><p id="qr-name"></p><div id="qr-body"></div><p>No WhatsApp, abra <b>Aparelhos conectados → Conectar um aparelho</b> e leia o QR code.</p><button id="qr-refresh" class="primary">Atualizar QR code <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/manager/assets/lucide.svg#refresh-cw"></use></svg></button><p id="qr-error" class="error" role="alert"></p></dialog><dialog id="webhook-dialog"><form id="webhook-form"><span class="eyebrow">CONECTE AO SEU SISTEMA</span><h2>Webhook da conexão</h2><p id="webhook-name"></p><label class="toggle"><input id="webhook-enabled" type="checkbox"> Ativar envio de eventos</label><label>URL do webhook<input id="webhook-url" type="url" placeholder="https://seu-sistema.com/webhook"></label><label>Eventos (um por linha)<textarea id="webhook-events" rows="5" placeholder="MESSAGES_UPSERT&#10;CONNECTION_UPDATE&#10;SEND_MESSAGE"></textarea></label><label class="toggle"><input id="webhook-by-events" type="checkbox"> Separar URL por evento</label><label class="toggle"><input id="webhook-base64" type="checkbox"> Incluir mídia em base64</label><details><summary>Cabeçalhos adicionais</summary><label>JSON dos cabeçalhos<textarea id="webhook-headers" rows="3" spellcheck="false" placeholder='{"Authorization":"Bearer ..."}'></textarea></label></details><div class="dialog-actions"><button class="secondary" type="button" data-close="webhook-dialog">Cancelar</button><button class="primary" type="submit"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/manager/assets/lucide.svg#webhook"></use></svg> Salvar webhook</button></div><p id="webhook-error" class="error" role="alert"></p></form></dialog><dialog id="user-dialog"><form id="user-form"><span class="eyebrow">MAIS GENTE, MAIS POSSIBILIDADES</span><h2>Nova conta da equipe</h2><label>Nome<input id="user-name" required maxlength="100" autocomplete="off"></label><label>E-mail<input id="user-email" type="email" required maxlength="254" autocomplete="off"></label><label>Senha inicial<input id="user-password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"><small>Compartilhe por um canal seguro. A pessoa pode alterá-la nas configurações.</small></label><label>Perfil<select id="user-role"><option value="member">Membro · acesso às instâncias</option><option value="admin">Administrador · instâncias e contas</option></select></label><div class="dialog-actions"><button type="button" class="secondary" data-close="user-dialog">Cancelar</button><button class="primary" type="submit">Criar conta</button></div><p id="user-error" class="error" role="alert"></p></form></dialog><dialog id="reset-password-dialog"><form id="reset-password-form"><h2>Redefinir senha</h2><p id="reset-password-name"></p><label>Nova senha<input id="reset-password-value" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><p>As sessões dessa conta serão encerradas.</p><div class="dialog-actions"><button type="button" class="secondary" data-close="reset-password-dialog">Cancelar</button><button class="primary" type="submit">Redefinir senha</button></div><p id="reset-password-error" class="error" role="alert"></p></form></dialog></body></html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Troven WPP · Painel</title>
+  <link rel="icon" href="/manager/assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/manager/assets/app.css">
+  <script defer src="/manager/assets/app.js"></script>
+</head>
+<body>
+
+<!-- ============ SESSION RESTORE ============ -->
+<section id="session-loading" class="session-loading" role="status" aria-live="polite" aria-busy="true">
+  <img src="/manager/assets/troven-positivo.svg" alt="Troven" width="140">
+  <svg class="icon spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="/manager/assets/lucide.svg#loader-circle"></use></svg>
+  <p id="session-loading-label" class="muted">Abrindo o painel…</p>
+  <p id="session-loading-error" class="form-error" role="alert" hidden></p>
+  <button id="session-loading-retry" class="btn btn-secondary" type="button" hidden>Tentar novamente</button>
+</section>
+<noscript><p>Ative o JavaScript para acessar o painel Troven.</p></noscript>
+
+<!-- ============ LOGIN ============ -->
+<section id="login" class="login" hidden>
+  <div class="login-art">
+    <img class="brand" src="/manager/assets/troven-negativo.svg" alt="Troven">
+    <div>
+      <h1>Suas instâncias de WhatsApp, conectadas ao seu sistema.</h1>
+      <p>Conecte, envie mensagens e integre por API em um só painel.</p>
+    </div>
+    <img class="login-illustration" src="/manager/assets/conversations.svg" alt="" aria-hidden="true">
+  </div>
+  <div class="login-panel">
+    <form id="login-form" class="login-form">
+      <h2 id="login-title">Entrar no Troven WPP</h2>
+      <p id="login-description" class="muted">Use a conta criada pelo administrador da sua equipe.</p>
+      <div class="field" id="setup-name-label" hidden>
+        <label for="login-name">Seu nome</label>
+        <input id="login-name" autocomplete="name" maxlength="100">
+      </div>
+      <div class="field">
+        <label for="login-email">E-mail</label>
+        <input id="login-email" type="email" required autocomplete="username" maxlength="254" placeholder="voce@empresa.com.br">
+      </div>
+      <div class="field">
+        <label for="login-password">Senha</label>
+        <input id="login-password" type="password" required autocomplete="current-password" maxlength="128">
+      </div>
+      <div class="field" id="setup-key-label" hidden>
+        <label for="setup-key">Chave global da API</label>
+        <input id="setup-key" type="password" autocomplete="off">
+        <small class="hint">Valor de AUTHENTICATION_API_KEY. Usada só neste primeiro cadastro.</small>
+      </div>
+      <button id="login-submit" class="btn btn-primary btn-block" type="submit" disabled><span id="login-submit-label">Verificando acesso…</span></button>
+      <p id="login-error" class="form-error" role="alert"></p>
+      <small id="login-help" class="hint">A sessão fica ativa por até 30 dias neste navegador.</small>
+    </form>
+  </div>
+</section>
+
+<!-- ============ WORKSPACE ============ -->
+<div id="workspace" class="app" hidden>
+  <aside class="sidebar">
+    <img class="brand" src="/manager/assets/troven-negativo.svg" alt="Troven WPP">
+    <nav class="nav" aria-label="Navegação principal">
+      <button type="button" data-view="instances"><i data-icon="layout-dashboard"></i><span>Instâncias</span></button>
+      <button type="button" data-view="messages"><i data-icon="send"></i><span>Enviar mensagem</span></button>
+      <button type="button" data-view="api"><i data-icon="code"></i><span>API e integrações</span></button>
+      <button type="button" data-view="team" id="team-nav" hidden><i data-icon="users"></i><span>Equipe</span></button>
+      <button type="button" data-view="settings"><i data-icon="settings"></i><span>Configurações</span></button>
+    </nav>
+    <div class="sidebar-user">
+      <span class="avatar" id="account-avatar" aria-hidden="true"></span>
+      <span class="sidebar-user-text"><strong id="account-name"></strong><small id="account-role"></small></span>
+      <button id="logout" type="button" class="btn btn-icon btn-on-dark" aria-label="Sair do painel" title="Sair"><i data-icon="log-out"></i></button>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- Instâncias -->
+    <section id="instances" class="view" aria-labelledby="instances-title">
+      <header class="page-head">
+        <div>
+          <h1 id="instances-title">Instâncias</h1>
+          <p id="instances-summary" class="muted">Carregando instâncias…</p>
+        </div>
+        <button id="new-instance" type="button" class="btn btn-primary"><i data-icon="plus"></i>Nova instância</button>
+      </header>
+      <div class="toolbar">
+        <div class="search"><i data-icon="search"></i><input id="search" type="search" aria-label="Buscar instância" placeholder="Buscar por nome ou telefone"></div>
+        <div class="segmented" role="group" aria-label="Filtrar por estado">
+          <button type="button" data-filter="all" aria-pressed="true">Todas</button>
+          <button type="button" data-filter="open" aria-pressed="false">Conectadas</button>
+          <button type="button" data-filter="off" aria-pressed="false">Desconectadas</button>
+        </div>
+        <button id="refresh" type="button" class="btn btn-secondary btn-icon" aria-label="Atualizar lista" title="Atualizar lista"><i data-icon="refresh-cw"></i></button>
+      </div>
+      <div id="instance-list" class="list" aria-live="polite"></div>
+      <p id="updated" class="hint list-foot"></p>
+    </section>
+
+    <!-- Instância -->
+    <section id="instance" class="view" aria-labelledby="detail-title" hidden>
+      <button type="button" class="back" data-view="instances"><i data-icon="chevron-down"></i>Instâncias</button>
+      <header class="page-head">
+        <div>
+          <div class="title-row"><h1 id="detail-title"></h1><span id="detail-badge" class="badge"></span></div>
+          <p id="detail-sub" class="muted"></p>
+        </div>
+        <div class="head-actions">
+          <button id="detail-connect" type="button" class="btn btn-primary"><i data-icon="qr-code"></i>Conectar</button>
+          <button id="detail-restart" type="button" class="btn btn-secondary"><i data-icon="refresh-cw"></i>Reiniciar</button>
+          <button id="detail-logout" type="button" class="btn btn-secondary"><i data-icon="log-out"></i>Desconectar</button>
+        </div>
+      </header>
+      <div class="tabs" role="tablist" aria-label="Configurações da instância">
+        <button type="button" role="tab" data-tab="overview">Visão geral</button>
+        <button type="button" role="tab" data-tab="behavior">Comportamento</button>
+        <button type="button" role="tab" data-tab="webhook">Webhook</button>
+        <button type="button" role="tab" data-tab="websocket">WebSocket</button>
+        <button type="button" role="tab" data-tab="proxy" data-admin>Proxy</button>
+        <button type="button" role="tab" data-tab="chatwoot" data-admin>Chatwoot</button>
+      </div>
+
+      <div data-panel="overview" role="tabpanel">
+        <dl id="detail-stats" class="stats"></dl>
+        <div class="card"><div class="card-head"><h2>Dados da instância</h2></div><dl id="detail-info" class="kv"></dl></div>
+        <div class="quick">
+          <button id="detail-send" type="button" class="btn btn-secondary"><i data-icon="send"></i>Enviar mensagem</button>
+          <button id="detail-api" type="button" class="btn btn-secondary"><i data-icon="sparkles"></i>Integrar com IA</button>
+        </div>
+        <div class="card card-pad danger-zone">
+          <div><h2>Excluir instância</h2><p class="muted">Desconecta o WhatsApp e apaga a instância. Não dá para desfazer.</p></div>
+          <button id="detail-delete" type="button" class="btn btn-danger"><i data-icon="trash-2"></i>Excluir instância</button>
+        </div>
+      </div>
+
+      <div data-panel="behavior" role="tabpanel" hidden>
+        <form id="behavior-form" class="card card-pad narrow">
+          <div class="card-head"><h2>Comportamento</h2><p class="muted">Como esta instância age no WhatsApp.</p></div>
+          <label class="option"><span><strong>Recusar ligações</strong><small>Chamadas recebidas são rejeitadas automaticamente.</small></span><input id="set-rejectCall" type="checkbox" class="toggle"></label>
+          <div class="field nested" id="msg-call-field"><label for="set-msgCall">Mensagem ao recusar <span class="optional">opcional</span></label><input id="set-msgCall" maxlength="500" placeholder="Não atendemos ligações. Envie uma mensagem."></div>
+          <label class="option"><span><strong>Ignorar grupos</strong><small>Mensagens de grupos não são processadas.</small></span><input id="set-groupsIgnore" type="checkbox" class="toggle"></label>
+          <label class="option"><span><strong>Sempre online</strong><small>O número aparece como online o tempo todo.</small></span><input id="set-alwaysOnline" type="checkbox" class="toggle"></label>
+          <label class="option"><span><strong>Marcar mensagens como lidas</strong><small>Confirma a leitura das mensagens recebidas.</small></span><input id="set-readMessages" type="checkbox" class="toggle"></label>
+          <label class="option"><span><strong>Visualizar status</strong><small>Marca os status dos contatos como vistos.</small></span><input id="set-readStatus" type="checkbox" class="toggle"></label>
+          <label class="option"><span><strong>Sincronizar histórico completo</strong><small>Importa as conversas antigas na próxima leitura do QR code.</small></span><input id="set-syncFullHistory" type="checkbox" class="toggle"></label>
+          <p id="behavior-error" class="form-error" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Salvar comportamento</button></div>
+        </form>
+      </div>
+
+      <div data-panel="webhook" role="tabpanel" hidden>
+        <form id="webhook-form" class="card card-pad narrow">
+          <div class="card-head"><h2>Webhook</h2><p class="muted">O Troven envia os eventos desta instância para a sua URL.</p></div>
+          <label class="switch"><input id="webhook-enabled" type="checkbox" class="toggle"><span>Enviar eventos para o meu sistema</span></label>
+          <div class="field"><label for="webhook-url">URL do webhook</label><input id="webhook-url" type="url" placeholder="https://seu-sistema.com/webhook"></div>
+          <fieldset class="field"><legend class="label">Eventos</legend><div id="webhook-events" class="check-grid"></div></fieldset>
+          <details class="advanced">
+            <summary>Opções avançadas</summary>
+            <label class="check"><input id="webhook-by-events" type="checkbox"> Uma URL por evento (o nome do evento vai no final da URL)</label>
+            <label class="check"><input id="webhook-base64" type="checkbox"> Incluir mídia em base64</label>
+            <div class="field"><label for="webhook-headers">Cabeçalhos adicionais (JSON)</label><textarea id="webhook-headers" class="mono" rows="3" spellcheck="false" placeholder='{"Authorization":"Bearer ..."}'></textarea></div>
+          </details>
+          <p id="webhook-error" class="form-error" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Salvar webhook</button></div>
+        </form>
+      </div>
+
+      <div data-panel="websocket" role="tabpanel" hidden>
+        <form id="websocket-form" class="card card-pad narrow">
+          <div class="card-head"><h2>WebSocket</h2><p class="muted">Receba os eventos em tempo real por Socket.IO.</p></div>
+          <label class="switch"><input id="websocket-enabled" type="checkbox" class="toggle"><span>Ativar WebSocket nesta instância</span></label>
+          <fieldset class="field"><legend class="label">Eventos</legend><div id="websocket-events" class="check-grid"></div></fieldset>
+          <p id="websocket-error" class="form-error" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Salvar WebSocket</button></div>
+        </form>
+      </div>
+
+      <div data-panel="proxy" role="tabpanel" hidden>
+        <form id="proxy-form" class="card card-pad narrow">
+          <div class="card-head"><h2>Proxy</h2><p class="muted">A conexão com o WhatsApp passa por este servidor. Ele é testado ao salvar.</p></div>
+          <label class="switch"><input id="proxy-enabled" type="checkbox" class="toggle"><span>Usar proxy</span></label>
+          <div class="grid-2">
+            <div class="field"><label for="proxy-protocol">Protocolo</label><select id="proxy-protocol"><option value="http">HTTP</option><option value="https">HTTPS</option><option value="socks4">SOCKS4</option><option value="socks5">SOCKS5</option></select></div>
+            <div class="field"><label for="proxy-port">Porta</label><input id="proxy-port" inputmode="numeric" pattern="[0-9]{1,5}" placeholder="8080"></div>
+          </div>
+          <div class="field"><label for="proxy-host">Host</label><input id="proxy-host" placeholder="proxy.exemplo.com" autocomplete="off"></div>
+          <div class="grid-2">
+            <div class="field"><label for="proxy-username">Usuário <span class="optional">opcional</span></label><input id="proxy-username" autocomplete="off"></div>
+            <div class="field"><label for="proxy-password">Senha <span class="optional">opcional</span></label><input id="proxy-password" type="password" autocomplete="new-password"></div>
+          </div>
+          <p id="proxy-error" class="form-error" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Salvar proxy</button></div>
+        </form>
+      </div>
+
+      <div data-panel="chatwoot" role="tabpanel" hidden>
+        <form id="chatwoot-form" class="card card-pad narrow">
+          <div class="card-head"><h2>Chatwoot</h2><p class="muted">Atenda as conversas desta instância dentro do Chatwoot.</p></div>
+          <label class="switch"><input id="chatwoot-enabled" type="checkbox" class="toggle"><span>Ativar Chatwoot</span></label>
+          <div class="field"><label for="chatwoot-url">URL do Chatwoot</label><input id="chatwoot-url" type="url" placeholder="https://chat.suaempresa.com"></div>
+          <div class="grid-2">
+            <div class="field"><label for="chatwoot-accountId">ID da conta</label><input id="chatwoot-accountId" placeholder="1"></div>
+            <div class="field"><label for="chatwoot-token">Token de acesso</label><input id="chatwoot-token" type="password" autocomplete="new-password"></div>
+          </div>
+          <div class="field"><label for="chatwoot-nameInbox">Nome da caixa de entrada <span class="optional">opcional</span></label><input id="chatwoot-nameInbox"><small class="hint">Em branco, usa o nome da instância.</small></div>
+          <label class="option"><span><strong>Assinar mensagens</strong><small>Inclui o nome do atendente no texto enviado.</small></span><input id="chatwoot-signMsg" type="checkbox" class="toggle"></label>
+          <label class="option"><span><strong>Reabrir conversas</strong><small>Uma nova mensagem reabre a conversa resolvida.</small></span><input id="chatwoot-reopenConversation" type="checkbox" class="toggle"></label>
+          <label class="option"><span><strong>Iniciar como pendente</strong><small>Conversas novas entram como pendentes.</small></span><input id="chatwoot-conversationPending" type="checkbox" class="toggle"></label>
+          <label class="option"><span><strong>Criar caixa automaticamente</strong><small>Cria a caixa de entrada no Chatwoot ao salvar.</small></span><input id="chatwoot-autoCreate" type="checkbox" class="toggle"></label>
+          <div class="field" id="chatwoot-hook-field" hidden><span class="label">URL de webhook para o Chatwoot</span><div class="copy-line"><span id="chatwoot-hook" class="value"></span><button id="chatwoot-hook-copy" type="button" class="btn btn-secondary btn-sm"><i data-icon="copy"></i>Copiar</button></div></div>
+          <p id="chatwoot-error" class="form-error" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Salvar Chatwoot</button></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Enviar mensagem -->
+    <section id="messages" class="view" aria-labelledby="messages-title" hidden>
+      <header class="page-head">
+        <div>
+          <h1 id="messages-title">Enviar mensagem</h1>
+          <p class="muted">Teste um envio por uma instância conectada. A prévia mostra como a mensagem chega.</p>
+        </div>
+      </header>
+      <div class="split">
+        <form id="message-form" class="card card-pad">
+          <div class="grid-2">
+            <div class="field"><label for="send-instance">Instância</label><select id="send-instance" required></select></div>
+            <div class="field"><label for="number">Número de destino</label><input id="number" required inputmode="numeric" pattern="[0-9]{8,15}" placeholder="5511999999999"><small class="hint">DDI + DDD + número, só dígitos.</small></div>
+          </div>
+          <div class="field">
+            <span class="label" id="type-label">Formato</span>
+            <div class="segmented segmented-full" role="radiogroup" aria-labelledby="type-label">
+              <button type="button" role="radio" data-type="sendText" aria-checked="true">Texto</button>
+              <button type="button" role="radio" data-type="sendButtons" aria-checked="false">Botões</button>
+              <button type="button" role="radio" data-type="sendList" aria-checked="false">Lista</button>
+            </div>
+          </div>
+          <div class="field" id="text-label"><label for="message-text">Mensagem</label><textarea id="message-text" rows="5" required placeholder="Escreva a mensagem"></textarea></div>
+          <div id="interactive-fields" hidden>
+            <div class="grid-2">
+              <div class="field"><label for="message-title">Título</label><input id="message-title" maxlength="120"></div>
+              <div class="field" id="list-button-field"><label for="list-button">Texto do botão da lista</label><input id="list-button" value="Ver opções" maxlength="40"></div>
+            </div>
+            <div class="field"><label for="description">Descrição</label><textarea id="description" rows="2"></textarea></div>
+            <div class="field"><label for="message-footer">Rodapé <span class="optional">opcional</span></label><input id="message-footer" maxlength="60"></div>
+            <div class="field"><label for="items">Opções, uma por linha</label><textarea id="items" rows="4" placeholder="Conhecer os serviços&#10;Falar com a equipe"></textarea><small class="hint" id="items-hint">Até 3 botões.</small></div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i data-icon="send"></i>Enviar mensagem</button>
+          </div>
+          <p id="send-result" class="form-result" role="status"></p>
+        </form>
+        <aside class="preview" aria-label="Prévia da mensagem">
+          <span class="preview-label">Prévia</span>
+          <div class="chat"><div id="preview-bubble" class="bubble"></div></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- API e integrações -->
+    <section id="api" class="view" aria-labelledby="api-title" hidden>
+      <header class="page-head">
+        <div>
+          <h1 id="api-title">API e integrações</h1>
+          <p class="muted">Tudo o que seu sistema ou uma IA precisa para usar o Troven WPP.</p>
+        </div>
+        <a class="btn btn-secondary" href="/docs/" target="_blank" rel="noopener noreferrer"><i data-icon="external-link"></i>Documentação interativa</a>
+      </header>
+
+      <div class="ai-card">
+        <div class="ai-copy">
+          <h2><i data-icon="sparkles"></i>Integrar com IA</h2>
+          <p>Gera um texto completo com endereço, autenticação, endpoints e webhooks desta instalação. Cole no ChatGPT, Claude ou Cursor e diga o que quer construir.</p>
+        </div>
+        <div class="ai-form">
+          <div class="field field-dark"><label for="ai-instance">Instância</label><select id="ai-instance"></select></div>
+          <div class="field field-dark"><label for="ai-goal">O que você quer construir? <span class="optional">opcional</span></label><input id="ai-goal" maxlength="300" placeholder="Ex.: enviar confirmação de pedido pelo meu e-commerce"></div>
+          <label class="check check-dark" id="ai-token-option" hidden><input id="ai-include-token" type="checkbox"> Incluir o token da instância no texto</label>
+          <div class="ai-actions">
+            <button id="ai-copy" type="button" class="btn btn-accent"><i data-icon="copy"></i>Copiar para IA</button>
+            <button id="ai-preview-toggle" type="button" class="btn btn-ghost-dark" aria-expanded="false" aria-controls="ai-preview">Ver texto</button>
+          </div>
+        </div>
+        <pre id="ai-preview" class="ai-preview" tabindex="0" hidden></pre>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Acesso</h2><p class="muted">Envie o cabeçalho <code>apikey</code> em toda requisição.</p></div>
+        <dl class="kv" id="credentials"></dl>
+      </div>
+
+      <div class="card">
+        <div class="card-head card-head-row">
+          <div><h2>Endpoints</h2><p class="muted">Exemplos prontos com o endereço e a instância selecionada.</p></div>
+          <div class="segmented" role="tablist" aria-label="Lista de endpoints">
+            <button type="button" role="tab" id="tab-common" aria-selected="true" aria-controls="endpoints-common">Principais</button>
+            <button type="button" role="tab" id="tab-all" aria-selected="false" aria-controls="endpoints-all">Todos</button>
+          </div>
+        </div>
+        <div id="endpoints-common" role="tabpanel" aria-labelledby="tab-common" class="endpoint-list"></div>
+        <div id="endpoints-all" role="tabpanel" aria-labelledby="tab-all" hidden>
+          <div class="toolbar toolbar-inset"><div class="search"><i data-icon="search"></i><input id="endpoint-search" type="search" aria-label="Buscar endpoint" placeholder="Buscar: sendMedia, group, webhook…"></div></div>
+          <div id="endpoint-catalog" class="endpoint-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Equipe -->
+    <section id="team" class="view" aria-labelledby="team-title" hidden>
+      <header class="page-head">
+        <div>
+          <h1 id="team-title">Equipe</h1>
+          <p class="muted">Todos acessam as mesmas instâncias. Só administradores gerenciam contas, tokens, proxy e Chatwoot.</p>
+        </div>
+        <button id="new-user" type="button" class="btn btn-primary"><i data-icon="plus"></i>Criar conta</button>
+      </header>
+      <div id="team-list" class="list" aria-live="polite"></div>
+      <p id="team-error" class="form-error" role="alert"></p>
+    </section>
+
+    <!-- Configurações -->
+    <section id="settings" class="view" aria-labelledby="settings-title" hidden>
+      <header class="page-head">
+        <div>
+          <h1 id="settings-title">Configurações</h1>
+          <p class="muted">Sua conta e informações desta instalação.</p>
+        </div>
+      </header>
+      <div class="card card-pad narrow">
+        <div class="card-head"><h2>Alterar senha</h2><p class="muted">Suas outras sessões serão encerradas.</p></div>
+        <form id="password-form">
+          <div class="field"><label for="current-password">Senha atual</label><input id="current-password" type="password" autocomplete="current-password" required maxlength="128"></div>
+          <div class="field"><label for="new-password">Nova senha</label><input id="new-password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"><small class="hint">Entre 12 e 128 caracteres.</small></div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Alterar senha</button></div>
+          <p id="password-result" class="form-result" role="status"></p>
+        </form>
+      </div>
+      <div class="card card-pad narrow">
+        <div class="card-head"><h2>Instalação</h2></div>
+        <dl class="kv kv-plain">
+          <dt>Endereço</dt><dd id="api-address"></dd>
+          <dt>Painel</dt><dd>Contas da equipe com e-mail e senha</dd>
+          <dt>API</dt><dd>Cabeçalho apikey. Detalhes em <button type="button" class="link" data-view="api">API e integrações</button></dd>
+        </dl>
+        <details class="about">
+          <summary>Sobre e licenças</summary>
+          <p>Painel original desenvolvido para a Troven. Fork mantido pela Troven sobre a base Evolution API 2.4.0-rc2 e Baileys 7.0.0-rc.9, com autenticação local da Troven, correção de ACK de status e ícones Lucide. Licenças e avisos originais são preservados no repositório.</p>
+          <a href="https://github.com/TrovenDev/trovenwpp/tree/main" target="_blank" rel="noopener noreferrer">Código e licenças</a>
+        </details>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="notice" class="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- ============ DIALOGS ============ -->
+<dialog id="create-dialog">
+  <form id="create-form" class="dialog">
+    <header class="dialog-head"><h2>Nova instância</h2><button type="button" class="btn btn-icon btn-ghost" data-close="create-dialog" aria-label="Fechar"><i data-icon="x"></i></button></header>
+    <div class="dialog-body">
+      <div class="field"><label for="instance-name">Nome da instância</label><input id="instance-name" required maxlength="60" placeholder="Ex.: atendimento"><small class="hint">Vai na URL da API. Prefira nomes curtos, sem acentos nem espaços.</small></div>
+      <div class="field"><label for="create-webhook-url">Webhook <span class="optional">opcional</span></label><input id="create-webhook-url" type="url" placeholder="https://seu-sistema.com/webhook"><small class="hint">Recebe mensagens, envios e mudanças de conexão. Dá para ajustar depois.</small></div>
+      <p id="create-error" class="form-error" role="alert"></p>
+    </div>
+    <footer class="dialog-foot"><button type="button" class="btn btn-secondary" data-close="create-dialog">Cancelar</button><button class="btn btn-primary" type="submit">Criar e conectar</button></footer>
+  </form>
+</dialog>
+
+<dialog id="qr-dialog">
+  <div class="dialog">
+    <header class="dialog-head"><div><h2>Conectar WhatsApp</h2><p id="qr-name" class="muted"></p></div><button type="button" class="btn btn-icon btn-ghost" data-close="qr-dialog" aria-label="Fechar"><i data-icon="x"></i></button></header>
+    <div class="dialog-body">
+      <div id="qr-body" class="qr"></div>
+      <ol class="steps">
+        <li>Abra o WhatsApp no celular.</li>
+        <li>Toque em <b>Aparelhos conectados</b> e depois em <b>Conectar um aparelho</b>.</li>
+        <li>Aponte a câmera para o QR code. Esta janela fecha sozinha ao conectar.</li>
+      </ol>
+      <p id="qr-error" class="form-error" role="alert"></p>
+    </div>
+    <footer class="dialog-foot"><button id="qr-refresh" type="button" class="btn btn-secondary"><i data-icon="refresh-cw"></i>Gerar novo QR code</button></footer>
+  </div>
+</dialog>
+
+<dialog id="user-dialog">
+  <form id="user-form" class="dialog">
+    <header class="dialog-head"><h2>Nova conta</h2><button type="button" class="btn btn-icon btn-ghost" data-close="user-dialog" aria-label="Fechar"><i data-icon="x"></i></button></header>
+    <div class="dialog-body">
+      <div class="field"><label for="user-name">Nome</label><input id="user-name" required maxlength="100" autocomplete="off"></div>
+      <div class="field"><label for="user-email">E-mail</label><input id="user-email" type="email" required maxlength="254" autocomplete="off"></div>
+      <div class="field"><label for="user-password">Senha inicial</label><input id="user-password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"><small class="hint">Envie por um canal seguro. A pessoa pode trocar depois.</small></div>
+      <div class="field"><label for="user-role">Perfil</label><select id="user-role"><option value="member">Membro: usa as instâncias</option><option value="admin">Administrador: instâncias, contas e tokens</option></select></div>
+      <p id="user-error" class="form-error" role="alert"></p>
+    </div>
+    <footer class="dialog-foot"><button type="button" class="btn btn-secondary" data-close="user-dialog">Cancelar</button><button class="btn btn-primary" type="submit">Criar conta</button></footer>
+  </form>
+</dialog>
+
+<dialog id="reset-password-dialog">
+  <form id="reset-password-form" class="dialog">
+    <header class="dialog-head"><div><h2>Redefinir senha</h2><p id="reset-password-name" class="muted"></p></div><button type="button" class="btn btn-icon btn-ghost" data-close="reset-password-dialog" aria-label="Fechar"><i data-icon="x"></i></button></header>
+    <div class="dialog-body">
+      <div class="field"><label for="reset-password-value">Nova senha</label><input id="reset-password-value" type="password" required minlength="12" maxlength="128" autocomplete="new-password"><small class="hint">As sessões abertas dessa conta serão encerradas.</small></div>
+      <p id="reset-password-error" class="form-error" role="alert"></p>
+    </div>
+    <footer class="dialog-foot"><button type="button" class="btn btn-secondary" data-close="reset-password-dialog">Cancelar</button><button class="btn btn-primary" type="submit">Redefinir senha</button></footer>
+  </form>
+</dialog>
+
+<dialog id="confirm-dialog">
+  <form method="dialog" class="dialog">
+    <header class="dialog-head"><h2 id="confirm-title"></h2></header>
+    <div class="dialog-body"><p id="confirm-text" class="muted"></p></div>
+    <footer class="dialog-foot"><button value="cancel" class="btn btn-secondary">Cancelar</button><button value="ok" id="confirm-ok" class="btn btn-danger"></button></footer>
+  </form>
+</dialog>
+</body>
+</html>

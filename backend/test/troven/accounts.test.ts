@@ -23,8 +23,11 @@ test('persistent team sessions, first-admin setup, CSRF, permissions and revocat
   const rest = express.Router();
   rest.get('/instance/fetchInstances', (req, res) => {
     assert.equal(req.get('apikey'), 'ci-global-key');
-    res.json([{ name: 'Shared' }]);
+    res.json([{ name: 'Shared', token: 'instance-token', Proxy: { password: 'secret' }, Chatwoot: { token: 'secret' } }]);
   });
+  rest.get('/settings/find/:name', (_req, res) => res.json({ rejectCall: false }));
+  rest.get('/proxy/find/:name', (_req, res) => res.json({ enabled: false }));
+  rest.get('/chatwoot/find/:name', (_req, res) => res.json({ enabled: false }));
   const app = express();
   app.use(
     '/console',
@@ -81,7 +84,9 @@ test('persistent team sessions, first-admin setup, CSRF, permissions and revocat
   assert.equal((await call('/auth/me', 'GET', undefined, ownerCookie)).data.user.name, 'Owner');
   assert.equal((await new TrovenAccounts(db).authenticate(rawToken)).email, 'owner@example.com');
   assert.equal((await call('/auth/setup', 'POST', payload)).status, 409);
-  assert.equal((await call('/api/instance/fetchInstances', 'GET', undefined, ownerCookie)).data[0].name, 'Shared');
+  const ownerInstances = await call('/api/instance/fetchInstances', 'GET', undefined, ownerCookie);
+  assert.equal(ownerInstances.data[0].name, 'Shared');
+  assert.equal(ownerInstances.data[0].token, 'instance-token');
   assert.equal((await call('/api/license/status', 'GET', undefined, ownerCookie)).status, 404);
   assert.equal((await call('/auth/users', 'GET', undefined, ownerCookie, 'https://evil.example')).status, 403);
   const created = await call(
@@ -97,7 +102,17 @@ test('persistent team sessions, first-admin setup, CSRF, permissions and revocat
   assert.equal(login.status, 200);
   assert.equal((await call('/auth/users', 'GET', undefined, memberCookie)).status, 403);
   assert.equal((await call('/auth/users', 'POST', payload, memberCookie)).status, 403);
-  assert.equal((await call('/api/instance/fetchInstances', 'GET', undefined, memberCookie)).status, 200);
+  const memberInstances = await call('/api/instance/fetchInstances', 'GET', undefined, memberCookie);
+  assert.equal(memberInstances.status, 200);
+  assert.equal(memberInstances.data[0].name, 'Shared');
+  assert.equal(memberInstances.data[0].token, undefined, 'Members never receive instance tokens');
+  assert.equal(memberInstances.data[0].Proxy, undefined);
+  assert.equal(memberInstances.data[0].Chatwoot, undefined);
+  assert.equal((await call('/api/settings/find/Shared', 'GET', undefined, memberCookie)).status, 200);
+  for (const path of ['/api/proxy/find/Shared', '/api/chatwoot/find/Shared']) {
+    assert.equal((await call(path, 'GET', undefined, memberCookie)).status, 403);
+    assert.equal((await call(path, 'GET', undefined, ownerCookie)).status, 200);
+  }
   assert.equal((await call('/auth/users/' + setup.data.user.id, 'PATCH', { active: false }, ownerCookie)).status, 403);
   assert.equal(
     (await call('/auth/users/' + created.data.user.id, 'PATCH', { active: false }, ownerCookie)).status,

@@ -166,8 +166,10 @@ export function buildTrovenAccountsRouter({
     ['GET', /^\/instance\/(connect|connectionState)\/[^/]+$/],
     ['DELETE', /^\/instance\/delete\/[^/]+$/],
     ['POST', /^\/message\/(sendText|sendButtons|sendList)\/[^/]+$/],
-    ['GET', /^\/webhook\/find\/[^/]+$/],
-    ['POST', /^\/webhook\/set\/[^/]+$/],
+    ['POST', /^\/instance\/restart\/[^/]+$/],
+    ['DELETE', /^\/instance\/logout\/[^/]+$/],
+    ['GET', /^\/(webhook|websocket|settings|proxy|chatwoot)\/find\/[^/]+$/],
+    ['POST', /^\/(webhook|websocket|settings|proxy|chatwoot)\/set\/[^/]+$/],
   ] as const;
   router.use(
     '/api',
@@ -176,6 +178,17 @@ export function buildTrovenAccountsRouter({
       if (!allowed.some(([method, pattern]) => method === req.method && pattern.test(req.path)))
         return res.status(404).json({ message: 'Operação indisponível no painel.' });
       req.headers.apikey = apiKey;
+      // Proxy and Chatwoot settings hold third-party credentials: administrators only.
+      const admin = isAdmin(res.locals.trovenUser);
+      if (!admin && /^\/(proxy|chatwoot)\//.test(req.path))
+        return res.status(403).json({ message: 'Somente administradores acessam esta configuração.' });
+      // The instance list embeds integration credentials; members receive it without them.
+      if (!admin && req.path === '/instance/fetchInstances') {
+        const send = res.json.bind(res);
+        const hidden = { token: undefined, Proxy: undefined, Chatwoot: undefined, Rabbitmq: undefined, Sqs: undefined, Nats: undefined };
+        res.json = (body: any) =>
+          send(Array.isArray(body) ? body.map((row) => (row && typeof row === 'object' ? { ...row, ...hidden } : row)) : body);
+      }
       next();
     },
     businessRouter,

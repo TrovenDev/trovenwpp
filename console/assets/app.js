@@ -1,8 +1,33 @@
 /* Original Troven console. Account sessions use a server-managed HttpOnly cookie. */
 'use strict';
 const $ = id => document.getElementById(id);
-let currentUser = null, setupRequired = false, resetUser = null, instances = [], qrName = '', qrTimer, refreshTimer, generation = 0, editingWebhook = '';
-const stateLabels = {open:'Conectada',connecting:'Conectando',close:'Desconectada',closed:'Desconectada'};
+let currentUser = null, setupRequired = false, resetUser = null, instances = [], qrName = '', qrTimer, refreshTimer, toastTimer;
+let generation = 0, detailName = '', detailTab = 'overview', loadedTabs = new Set(), loadedData = {}, stateFilter = 'all', messageKind = 'sendText', openapi = null, openapiPromise = null;
+const SPRITE = '/manager/assets/lucide.svg#';
+const stateLabels = {open: 'Conectada', connecting: 'Conectando', close: 'Desconectada', closed: 'Desconectada'};
+const roleLabels = {owner: 'Administrador inicial', admin: 'Administrador', member: 'Membro'};
+const views = {instances: 'Instâncias', instance: 'Instância', messages: 'Enviar mensagem', api: 'API e integrações', team: 'Equipe', settings: 'Configurações'};
+const WEBHOOK_EVENTS = [
+  ['MESSAGES_UPSERT', 'Mensagens', 'Recebidas e enviadas'],
+  ['MESSAGES_UPDATE', 'Status de mensagens', 'Entregue, lida'],
+  ['SEND_MESSAGE', 'Envios pela API', 'Confirmação do envio'],
+  ['CONNECTION_UPDATE', 'Conexão', 'Conectou ou caiu'],
+  ['MESSAGES_DELETE', 'Mensagens apagadas', ''],
+  ['QRCODE_UPDATED', 'Novo QR code', ''],
+  ['CONTACTS_UPSERT', 'Contatos', 'Novos ou alterados'],
+  ['CHATS_UPSERT', 'Conversas', 'Novas conversas'],
+  ['GROUPS_UPSERT', 'Grupos', 'Novos grupos'],
+  ['GROUP_PARTICIPANTS_UPDATE', 'Participantes de grupo', 'Entradas e saídas'],
+  ['PRESENCE_UPDATE', 'Presença', 'Digitando, online'],
+  ['CALL', 'Chamadas', 'Ligações recebidas'],
+];
+const DEFAULT_EVENTS = ['MESSAGES_UPSERT', 'CONNECTION_UPDATE', 'SEND_MESSAGE'];
+const TABS = ['overview', 'behavior', 'webhook', 'websocket', 'proxy', 'chatwoot'];
+const ADMIN_TABS = ['proxy', 'chatwoot'];
+const BEHAVIOR_FLAGS = ['rejectCall', 'groupsIgnore', 'alwaysOnline', 'readMessages', 'readStatus', 'syncFullHistory'];
+const CHATWOOT_FLAGS = ['signMsg', 'reopenConversation', 'conversationPending', 'autoCreate'];
+
+/* ---------- DOM helpers ---------- */
 function node(tag, text, className) {
   const item = document.createElement(tag);
   if (text !== undefined) item.textContent = text;
@@ -11,317 +36,861 @@ function node(tag, text, className) {
 }
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  for (const [key, value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false'})) svg.setAttribute(key,value);
+  for (const [key, value] of Object.entries({viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false'})) svg.setAttribute(key, value);
   svg.setAttribute('class', 'icon' + (name === 'loader-circle' ? ' spin' : ''));
   const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  use.setAttribute('href', '/manager/assets/lucide.svg#' + name);svg.append(use);return svg;
+  use.setAttribute('href', SPRITE + name); svg.append(use); return svg;
 }
-function action(label, name, className) {
-  const button = node('button', undefined, className);
-  button.append(icon(name), node('span', label));return button;
+function hydrateIcons(root = document) {
+  for (const placeholder of root.querySelectorAll('i[data-icon]')) placeholder.replaceWith(icon(placeholder.dataset.icon));
+}
+function button(label, iconName, variant = 'btn-secondary', size = 'btn-sm') {
+  const item = node('button', undefined, ['btn', variant, size].filter(Boolean).join(' '));
+  item.type = 'button';
+  if (iconName) item.append(icon(iconName));
+  if (label) item.append(node('span', label));
+  return item;
+}
+function iconButton(label, iconName, variant = 'btn-ghost') {
+  const item = button('', iconName, variant); item.classList.add('btn-icon');
+  item.setAttribute('aria-label', label); item.title = label; return item;
+}
+function initials(text) {
+  return (text || '?').trim().split(/\s+/).slice(0, 2).map(word => word[0] || '').join('').toUpperCase() || '?';
 }
 function notify(text, failure = false) {
-  $('notice').textContent = text;
-  $('notice').className = failure ? 'failure' : '';
-  $('notice').hidden = false;
+  const toast = $('notice');
+  toast.replaceChildren(icon(failure ? 'circle-alert' : 'circle-check'), node('span', text));
+  toast.className = 'toast' + (failure ? ' is-error' : '');
+  toast.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, failure ? 8000 : 4500);
 }
+function confirmAction({title, text, confirm = 'Confirmar', danger = true}) {
+  const dialog = $('confirm-dialog');
+  $('confirm-title').textContent = title; $('confirm-text').textContent = text;
+  $('confirm-ok').textContent = confirm; $('confirm-ok').className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+  dialog.returnValue = ''; dialog.showModal();
+  return new Promise(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), {once: true}));
+}
+async function copyText(text, label = 'Copiado.') {
+  try {
+    if (!navigator.clipboard || !window.isSecureContext) throw Error('fallback');
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = node('textarea'); area.value = text; area.setAttribute('readonly', '');
+    area.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+    document.body.append(area); area.select();
+    const ok = document.execCommand('copy'); area.remove();
+    if (!ok) { notify('Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.', true); return false; }
+  }
+  notify(label); return true;
+}
+function copyButton(getText, label = 'Copiar', done = 'Copiado.', variant = 'btn-secondary') {
+  const read = () => typeof getText === 'function' ? getText() : getText;
+  if (!label) {
+    const item = iconButton('Copiar', 'copy', variant);
+    item.onclick = () => copyText(read(), done);
+    return item;
+  }
+  const item = button(label, 'copy', variant);
+  item.onclick = async () => {
+    if (await copyText(read(), done)) {
+      item.replaceChildren(icon('check'), node('span', 'Copiado'));
+      setTimeout(() => item.replaceChildren(icon('copy'), node('span', label)), 1800);
+    }
+  };
+  return item;
+}
+
+/* ---------- Session & requests ---------- */
 function signOut() {
   generation++;
   currentUser = null; instances = []; qrName = ''; setLoginMode(false);
   clearInterval(qrTimer); clearInterval(refreshTimer);
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   $('session-loading').hidden = true; $('workspace').hidden = true; $('login').hidden = false;
-  $('instance-list').replaceChildren(); $('send-instance').replaceChildren();
+  $('instance-list').replaceChildren(); $('send-instance').replaceChildren(); $('ai-instance').replaceChildren();
   $('qr-body').replaceChildren(); $('message-form').reset(); $('create-form').reset();
-  $('message-type').dispatchEvent(new Event('change')); $('send-result').textContent = '';
-  $('login-password').value = ''; $('setup-key').value = ''; $('notice').hidden = true; $('team-list').replaceChildren(); $('team-nav').hidden = true; $('password-form').reset(); $('login-email').focus();
+  setMessageKind('sendText'); $('send-result').textContent = '';
+  $('ai-preview').textContent = ''; $('ai-preview').hidden = true; $('ai-include-token').checked = false; $('ai-goal').value = '';
+  $('credentials').replaceChildren(); $('endpoints-common').replaceChildren(); $('endpoint-catalog').replaceChildren();
+  $('login-password').value = ''; $('setup-key').value = ''; $('notice').hidden = true;
+  resetDetail(''); $('team-list').replaceChildren(); $('team-nav').hidden = true; $('password-form').reset(); $('login-email').focus();
 }
 async function request(path, method = 'GET', body) {
   const current = generation;
-  const response = await fetch('/console/api'+path, {method, headers:{'Content-Type':'application/json','x-troven-request':'1'},
-    body:body === undefined ? undefined : JSON.stringify(body), cache:'no-store',
-    credentials:'same-origin', signal:AbortSignal.timeout(25000)});
+  const response = await fetch('/console/api' + path, {method, headers: {'Content-Type': 'application/json', 'x-troven-request': '1'},
+    body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store',
+    credentials: 'same-origin', signal: AbortSignal.timeout(25000)});
   let data;
-  try { data = await response.json(); } catch { throw Error('A API retornou uma resposta inesperada. Confira o serviço.'); }
+  try { const raw = await response.text(); data = raw ? JSON.parse(raw) : undefined; if (!raw && !response.ok) throw Error(); }
+  catch { throw Error('A API retornou uma resposta inesperada. Confira o serviço.'); }
   if (current !== generation) throw Error('A sessão do painel foi encerrada.');
   if (!response.ok || data?.error === true) {
     let message = data?.response?.message || data?.message || data?.error;
+    if (Array.isArray(message)) message = message.map(item => typeof item === 'string' ? item : JSON.stringify(item)).join(' ');
     if (response.status === 401) { signOut(); $('login-error').textContent = 'Sua sessão terminou. Entre novamente.'; message = 'Sua sessão terminou. Entre novamente.'; }
     if (response.status === 403) message = 'Sua conta não tem permissão para esta operação.';
     throw Error(typeof message === 'string' ? message : 'Não foi possível concluir a operação (HTTP ' + response.status + ').');
   }
   return data;
 }
-async function busy(button, action, errorTarget) {
-  button.disabled = true;
-  const content = Array.from(button.childNodes).map(child => child.cloneNode(true));
-  button.replaceChildren(icon('loader-circle'), node('span','Aguarde…'));
-  try { await action(); } catch (error) {
-    const message = error.name === 'TimeoutError' ? 'A solicitação demorou demais. Confira o estado antes de tentar novamente.' : error.message;
-    if (errorTarget) errorTarget.textContent = message;
-    else if (currentUser) notify(message, true);
-  } finally { button.disabled = false; button.replaceChildren(...content); }
-}
-function showView(id) {
-  for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== id;
-  for (const button of document.querySelectorAll('[data-view]')) button.classList.toggle('active', button.dataset.view === id);
-  $('breadcrumb').textContent = {connections:'Conexões',messages:'Enviar mensagem',settings:'Configurações',team:'Equipe'}[id];
-  if(id==='team')loadUsers().catch(error=>{$('team-error').textContent=error.message;});
-}
-function renderInstances() {
-  const filter = $('search').value.toLocaleLowerCase('pt-BR');
-  const list = $('instance-list'); list.replaceChildren();
-  const visible = instances.filter(item => item.name.toLocaleLowerCase('pt-BR').includes(filter));
-  $('total').textContent = instances.length;
-  $('connected').textContent = instances.filter(item => item.state === 'open').length;
-  const selected = $('send-instance').value;
-  $('send-instance').replaceChildren();
-  $('send-instance').append(new Option('Selecione uma conexão', ''));
-  for (const item of instances) {
-    if (item.state === 'open') $('send-instance').append(new Option(item.name, item.name));
-  }
-  $('send-instance').value = selected;
-  if (!visible.length) {
-    const empty = node('div', undefined, 'empty'); empty.append(icon('plug'));
-    empty.append(Object.assign(node('div',undefined,'empty-icon'), { }),node('h3',instances.length ? 'Nenhuma conexão encontrada' : 'Sua primeira conexão começa aqui.'));
-    empty.append(node('p',instances.length ? 'Tente outro nome na busca.' : 'Adicione um número de WhatsApp e abra espaço para novas conversas.'));
-    if (!instances.length) { const button=action('Criar primeira conexão','plus','primary');button.onclick=()=>openCreate();empty.append(button); }
-    list.append(empty);return;
-  }
-  for (const item of visible) {
-    const card=node('article',undefined,'instance-card');
-    card.append(node('span',stateLabels[item.state] || 'Estado indisponível','status ' + (item.state === 'open' ? 'open' : '')),
-      node('h3',item.name),node('p',item.profileName || 'Conexão WhatsApp'));
-    const actions=node('div',undefined,'instance-actions');
-    const connect=action(item.state === 'open' ? 'Enviar mensagem' : 'Conectar',item.state === 'open' ? 'send' : 'plug','primary');
-    connect.onclick=()=>{ if(item.state==='open'){showView('messages');$('send-instance').value=item.name;}else openQr(item.name); };
-    const remove=action('Excluir','trash-2','secondary');
-    remove.onclick=()=>{
-      if(!confirm('Excluir a conexão "'+item.name+'"? O número será desconectado e a instância será removida.'))return;
-      busy(remove,async()=>{await request('/instance/delete/'+encodeURIComponent(item.name),'DELETE');notify('Conexão removida.');await loadInstances();});
-    };
-    const webhook = action('Webhook','webhook','secondary'); webhook.onclick=()=>openWebhook(item.name);
-    actions.append(connect,webhook,remove);card.append(actions);list.append(card);
-  }
-}
-async function loadInstances() {
-  const data=await request('/instance/fetchInstances');
-  if(!Array.isArray(data)) throw Error('Formato da lista de conexões incompatível com este painel.');
-  instances=data.map(row=>({name:row.name || row.instance?.instanceName || row.instanceName || '',
-    state:row.connectionStatus || row.instance?.status || row.status || '',profileName:row.profileName || ''})).filter(row=>row.name);
-  renderInstances(); $('updated').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR');
-}
-function openCreate() { $('create-error').textContent='';$('create-dialog').showModal();$('instance-name').focus(); }
-async function renderQr() {
-  $('qr-error').textContent='';
-  const name=qrName;
-  const data=await request('/instance/connect/'+encodeURIComponent(name));
-  if(name!==qrName || !$('qr-dialog').open)return;
-  if(data.instance?.state==='open' || data.instance?.status==='open') {
-    $('qr-dialog').close();notify('WhatsApp conectado com sucesso.');await loadInstances();return;
-  }
-  const base64=data.base64 || data.qrcode?.base64;
-  $('qr-body').replaceChildren();
-  if(typeof base64==='string' && /^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/=\s]+$/.test(base64)) {
-    const image=node('img');image.src=base64;image.alt='QR code para conectar '+name;$('qr-body').append(image);
-  } else {
-    $('qr-body').append(node('p','O QR code ainda está sendo preparado. Aguarde e clique em Atualizar QR code.'));
-  }
-}
-function openQr(name) {
-  clearInterval(qrTimer);qrName=name;$('qr-name').textContent=name;
-  $('qr-body').replaceChildren(node('p','Preparando conexão…'));$('qr-dialog').showModal();
-  busy($('qr-refresh'),renderQr,$('qr-error'));
-  qrTimer=setInterval(async()=>{
-    try {
-      const data=await request('/instance/connectionState/'+encodeURIComponent(name));
-      if(qrName!==name)return;
-      if(data.instance?.state==='open'){$('qr-dialog').close();notify('WhatsApp conectado com sucesso.');await loadInstances();}
-    }catch(error){if(qrName===name)$('qr-error').textContent=error.message;}
-  },8000);
-}
-function setLoginMode(setup) {
-  setupRequired=setup;
-  $('login-title').textContent=setup?'Crie seu acesso Troven.':'Bem-vindo de volta.';
-  $('login-description').textContent=setup?'Cadastre o administrador inicial desta instalação.':'Entre com sua conta da equipe Troven.';
-  $('setup-name-label').hidden=!setup;$('setup-key-label').hidden=!setup;
-  $('login-name').required=setup;$('setup-key').required=setup;
-  $('login-password').minLength=setup?12:1;
-  $('login-password').autocomplete=setup?'new-password':'current-password';
-  $('login-submit-label').textContent=setup?'Criar administrador':'Entrar no painel';
-  $('login-help').textContent=setup?'Use a chave atual da API para autorizar este primeiro cadastro. Depois, entre com e-mail e senha.':'Sua sessão fica ativa por até 30 dias, inclusive ao recarregar. As contas da equipe são criadas pelo administrador.';
-  $('login-submit').disabled=false;
-}
-async function accountRequest(path, method='GET', body) {
-  const response=await fetch('/console/auth'+path,{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','x-troven-request':'1'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
-  let data;try{data=await response.json();}catch{throw Error('Não foi possível acessar o serviço de contas.');}
-  if(!response.ok){
-    if(response.status===401&&currentUser&&path!=='/password'){signOut();$('login-error').textContent='Sua sessão terminou. Entre novamente.';}
-    if(response.status===409&&path==='/setup')setLoginMode(false);
-    const error=Error(data.message||'Não foi possível concluir a operação.');error.status=response.status;throw error;
+async function accountRequest(path, method = 'GET', body) {
+  const response = await fetch('/console/auth' + path, {method, credentials: 'same-origin', cache: 'no-store', headers: {'Content-Type': 'application/json', 'x-troven-request': '1'}, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(25000)});
+  let data; try { data = await response.json(); } catch { throw Error('Não foi possível acessar o serviço de contas.'); }
+  if (!response.ok) {
+    if (response.status === 401 && currentUser && path !== '/password') { signOut(); $('login-error').textContent = 'Sua sessão terminou. Entre novamente.'; }
+    if (response.status === 409 && path === '/setup') setLoginMode(false);
+    const error = Error(data.message || 'Não foi possível concluir a operação.'); error.status = response.status; throw error;
   }
   return data;
 }
-async function enterWorkspace(user) {
-  currentUser=user;await loadInstances();
-  $('session-loading').hidden=true;$('login').hidden=true;$('workspace').hidden=false;$('login-password').value='';$('setup-key').value='';
-  $('account-name').textContent=user.name;$('team-nav').hidden=!['owner','admin'].includes(user.role);
-  $('api-address').textContent=location.origin;$('mcp-address').textContent=location.origin+'/mcp';showView('connections');
-  clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!document.hidden)loadInstances().catch(error=>{if(currentUser)notify(error.message,true);});},30000);
+async function busy(target, action, errorTarget) {
+  target.disabled = true;
+  const content = Array.from(target.childNodes).map(child => child.cloneNode(true));
+  target.replaceChildren(icon('loader-circle'), node('span', 'Aguarde…'));
+  if (errorTarget) { errorTarget.textContent = ''; errorTarget.classList.remove('is-error'); }
+  try { await action(); } catch (error) {
+    const message = error.name === 'TimeoutError' ? 'A solicitação demorou demais. Confira o estado antes de tentar novamente.' : error.message;
+    if (errorTarget) { errorTarget.textContent = message; errorTarget.classList.add('is-error'); }
+    else if (currentUser) notify(message, true);
+  } finally { target.disabled = false; target.replaceChildren(...content); }
 }
-$('login-form').onsubmit=event=>{
-  event.preventDefault();$('login-error').textContent='';
-  busy(event.submitter,async()=>{
-    const payload={email:$('login-email').value.trim(),password:$('login-password').value};
-    if(setupRequired){payload.name=$('login-name').value.trim();payload.apiKey=$('setup-key').value;}
-    const data=await accountRequest(setupRequired?'/setup':'/login','POST',payload);
-    await enterWorkspace(data.user);
-  },$('login-error'));
+const isAdmin = () => ['owner', 'admin'].includes(currentUser?.role);
+
+/* ---------- Navigation ---------- */
+// Routes: #instances, #instance/<name>/<tab>, #messages, #api, #team, #settings
+function showView(id, push = true) {
+  if (!views[id] || (id === 'team' && !isAdmin()) || (id === 'instance' && !instances.some(item => item.name === detailName))) id = 'instances';
+  for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== id;
+  for (const item of document.querySelectorAll('.nav [data-view]')) {
+    if (item.dataset.view === (id === 'instance' ? 'instances' : id)) item.setAttribute('aria-current', 'page'); else item.removeAttribute('aria-current');
+  }
+  document.title = 'Troven WPP · ' + (id === 'instance' ? detailName : views[id]);
+  const hash = '#' + id + (id === 'instance' ? '/' + encodeURIComponent(detailName) + '/' + detailTab : '');
+  if (location.hash !== hash) history[push ? 'pushState' : 'replaceState'](null, '', hash);
+  if (id === 'team') loadUsers().catch(error => { $('team-error').textContent = error.message; });
+  if (id === 'api') renderApi();
+  if (id === 'messages') renderPreview();
+}
+function route() {
+  const [id, name, tab] = location.hash.slice(1).split('/');
+  if (id === 'instance' && name) {
+    let decoded = ''; try { decoded = decodeURIComponent(name); } catch {}
+    openInstance(decoded, tab, false);
+  } else showView(id || 'instances', false);
+}
+
+/* ---------- Instances ---------- */
+function phoneOf(item) { return (item.ownerJid || '').split('@')[0].split(':')[0]; }
+function describe(item) { const phone = phoneOf(item); return [item.profileName, phone && '+' + phone].filter(Boolean).join(' · ') || 'Nenhum WhatsApp conectado'; }
+function stateBadge(item) { return 'badge ' + (item.state === 'open' ? 'badge-ok' : item.state === 'connecting' ? 'badge-warn' : ''); }
+function renderSelect(select, onlyOpen, placeholder) {
+  const selected = select.value;
+  select.replaceChildren(new Option(placeholder, ''));
+  for (const item of instances) if (!onlyOpen || item.state === 'open') select.append(new Option(item.name + (onlyOpen || item.state === 'open' ? '' : ' (desconectada)'), item.name));
+  if ([...select.options].some(option => option.value === selected)) select.value = selected;
+}
+function renderInstances() {
+  const filter = $('search').value.trim().toLocaleLowerCase('pt-BR');
+  const list = $('instance-list'); list.replaceChildren();
+  const open = instances.filter(item => item.state === 'open').length;
+  $('instances-summary').textContent = instances.length
+    ? instances.length + (instances.length === 1 ? ' instância, ' : ' instâncias, ') + open + (open === 1 ? ' conectada.' : ' conectadas.')
+    : 'Crie uma instância para começar.';
+  renderSelect($('send-instance'), true, 'Selecione uma instância conectada');
+  const hadChoice = $('ai-instance').options.length > 0;
+  renderSelect($('ai-instance'), false, 'Nenhuma (usar exemplo)');
+  if (!hadChoice && instances.length) $('ai-instance').value = (instances.find(item => item.state === 'open') || instances[0]).name;
+  const visible = instances.filter(item =>
+    (stateFilter === 'all' || (stateFilter === 'open' ? item.state === 'open' : item.state !== 'open')) &&
+    (item.name + ' ' + item.profileName + ' ' + phoneOf(item)).toLocaleLowerCase('pt-BR').includes(filter));
+  if (!visible.length) {
+    const empty = node('div', undefined, 'empty');
+    empty.append(icon('plug'), node('h3', instances.length ? 'Nenhuma instância encontrada' : 'Nenhuma instância ainda'));
+    empty.append(node('p', instances.length ? 'Mude a busca ou o filtro.' : 'Crie uma instância e leia o QR code com o WhatsApp que ela vai usar.'));
+    if (!instances.length) { const create = button('Nova instância', 'plus', 'btn-primary', ''); create.onclick = openCreate; empty.append(create); }
+    list.append(empty); return;
+  }
+  for (const item of visible) {
+    const row = node('article', undefined, 'row row-link');
+    const main = node('div', undefined, 'row-main');
+    const title = node('h3'); const link = node('button', item.name, 'row-title'); link.type = 'button'; title.append(link);
+    main.append(title, node('p', describe(item)));
+    const actions = node('div', undefined, 'row-actions');
+    if (item.state !== 'open') { const connect = button('Conectar', 'qr-code', 'btn-primary'); connect.onclick = event => { event.stopPropagation(); openQr(item.name); }; actions.append(connect); }
+    const configure = button('Configurar', 'settings'); actions.append(configure);
+    row.onclick = () => openInstance(item.name);
+    row.append(node('span', initials(item.profileName || item.name), 'avatar'), main, node('span', stateLabels[item.state] || 'Estado desconhecido', stateBadge(item)), actions);
+    list.append(row);
+  }
+}
+async function loadInstances() {
+  const data = await request('/instance/fetchInstances');
+  if (!Array.isArray(data)) throw Error('Formato da lista de instâncias incompatível com este painel.');
+  instances = data.map(row => ({
+    name: row.name || row.instance?.instanceName || row.instanceName || '',
+    state: row.connectionStatus || row.instance?.status || row.status || '',
+    profileName: row.profileName || '', ownerJid: row.ownerJid || row.owner || '',
+    token: typeof row.token === 'string' ? row.token : '',
+    id: row.id || '', integration: row.integration || '', createdAt: row.createdAt || '', counts: row._count || null,
+  })).filter(row => row.name);
+  renderInstances(); $('updated').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR') + '. A lista se atualiza a cada 30 segundos.';
+  if (!$('api').hidden && !$('api').contains(document.activeElement)) renderApi();
+  // Refresh only read-only parts of the open instance, so unsaved form edits survive.
+  if (!$('instance').hidden) { if (instances.some(item => item.name === detailName)) renderDetail(); else showView('instances', false); }
+}
+
+/* ---------- Instance detail ---------- */
+const currentInstance = () => instances.find(item => item.name === detailName);
+function resetDetail(name) {
+  detailName = name; loadedTabs = new Set(); loadedData = {};
+  for (const tab of TABS.slice(1)) { $(tab + '-form').reset(); $(tab + '-error').textContent = ''; }
+  $('webhook-events').replaceChildren(); $('websocket-events').replaceChildren(); $('detail-info').replaceChildren();
+  $('chatwoot-hook').textContent = ''; $('chatwoot-hook-field').hidden = true;
+}
+function openInstance(name, tab = 'overview', push = true) {
+  if (!instances.some(item => item.name === name)) { showView('instances', false); return; }
+  if (name !== detailName) resetDetail(name);
+  detailTab = TABS.includes(tab) && (isAdmin() || !ADMIN_TABS.includes(tab)) ? tab : 'overview';
+  renderDetail(); showView('instance', push); selectDetailTab(detailTab);
+  if (push) window.scrollTo({top: 0});
+}
+function selectDetailTab(tab) {
+  detailTab = tab;
+  for (const item of document.querySelectorAll('[data-tab]')) item.setAttribute('aria-selected', String(item.dataset.tab === tab));
+  for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== tab;
+  history.replaceState(null, '', '#instance/' + encodeURIComponent(detailName) + '/' + tab);
+  if (tab !== 'overview') loadTab(tab);
+}
+function renderDetail() {
+  const item = currentInstance(); if (!item) return;
+  $('detail-title').textContent = item.name;
+  $('detail-badge').textContent = stateLabels[item.state] || 'Estado desconhecido'; $('detail-badge').className = stateBadge(item);
+  $('detail-sub').textContent = describe(item);
+  $('detail-connect').hidden = item.state === 'open';
+  $('detail-restart').hidden = item.state !== 'open' && item.state !== 'connecting';
+  $('detail-logout').hidden = item.state !== 'open' && item.state !== 'connecting';
+  const stats = $('detail-stats'); stats.replaceChildren(); stats.hidden = !item.counts;
+  for (const [label, key] of [['Mensagens', 'Message'], ['Contatos', 'Contact'], ['Conversas', 'Chat']]) {
+    const box = node('div'); box.append(node('dt', label), node('dd', Number(item.counts?.[key] || 0).toLocaleString('pt-BR'))); stats.append(box);
+  }
+  const info = $('detail-info');
+  // Keep a revealed token on screen across the periodic refresh.
+  const signature = JSON.stringify([item.name, item.token, item.id, item.integration, item.createdAt]);
+  if (info.dataset.signature === signature && info.children.length) return;
+  info.dataset.signature = signature; info.replaceChildren();
+  credentialRow(info, 'Nome na API', node('span', item.name, 'value'), copyButton(item.name, '', 'Nome copiado.', 'btn-ghost'));
+  if (item.token) credentialRow(info, 'Token', ...secretValue(item.token));
+  else credentialRow(info, 'Token', node('span', isAdmin() ? 'Indisponível.' : 'Visível só para administradores.', 'muted'));
+  if (item.id) credentialRow(info, 'ID', node('span', item.id, 'value'), copyButton(item.id, '', 'ID copiado.', 'btn-ghost'));
+  if (item.integration) credentialRow(info, 'Tipo', node('span', item.integration === 'WHATSAPP-BAILEYS' ? 'WhatsApp Web (Baileys)' : item.integration));
+  if (item.createdAt) credentialRow(info, 'Criada em', node('span', new Date(item.createdAt).toLocaleString('pt-BR')));
+}
+function syncDependentFields() {
+  $('msg-call-field').hidden = !$('set-rejectCall').checked;
+  $('webhook-url').required = $('webhook-enabled').checked;
+  const proxy = $('proxy-enabled').checked; for (const id of ['proxy-host', 'proxy-port']) $(id).required = proxy;
+  const chatwoot = $('chatwoot-enabled').checked; for (const id of ['chatwoot-url', 'chatwoot-accountId', 'chatwoot-token']) $(id).required = chatwoot;
+}
+const tabLoaders = {
+  async behavior(path) {
+    const data = await request('/settings/find/' + path);
+    return () => {
+      for (const flag of BEHAVIOR_FLAGS) $('set-' + flag).checked = Boolean(data?.[flag]);
+      $('set-msgCall').value = data?.msgCall || ''; return data || {};
+    };
+  },
+  async webhook(path) {
+    const data = await request('/webhook/find/' + path);
+    return () => {
+      $('webhook-enabled').checked = Boolean(data?.enabled);
+      $('webhook-url').value = data?.url || '';
+      renderEventChecks($('webhook-events'), Array.isArray(data?.events) && data.events.length ? data.events : DEFAULT_EVENTS);
+      $('webhook-by-events').checked = Boolean(data?.webhookByEvents ?? data?.byEvents);
+      $('webhook-base64').checked = Boolean(data?.webhookBase64 ?? data?.base64);
+      $('webhook-headers').value = JSON.stringify(data?.headers || {}, null, 2);
+      return data || {};
+    };
+  },
+  async websocket(path) {
+    const data = await request('/websocket/find/' + path);
+    if (data === undefined) throw Error('O WebSocket está desligado no servidor. Defina WEBSOCKET_ENABLED=true no Environment e reinicie.');
+    return () => {
+      $('websocket-enabled').checked = Boolean(data?.enabled);
+      renderEventChecks($('websocket-events'), Array.isArray(data?.events) && data.events.length ? data.events : DEFAULT_EVENTS);
+      return data || {};
+    };
+  },
+  async proxy(path) {
+    const data = await request('/proxy/find/' + path);
+    return () => {
+      $('proxy-enabled').checked = Boolean(data?.enabled);
+      $('proxy-protocol').value = data?.protocol || 'http';
+      for (const key of ['host', 'port', 'username', 'password']) $('proxy-' + key).value = data?.[key] || '';
+      return data || {};
+    };
+  },
+  async chatwoot(path) {
+    let data;
+    try { data = await request('/chatwoot/find/' + path); }
+    catch (error) {
+      if (/chatwoot is disabled/i.test(error.message)) throw Error('O Chatwoot está desligado no servidor. Defina CHATWOOT_ENABLED=true no Environment e reinicie.');
+      throw error;
+    }
+    return () => {
+      $('chatwoot-enabled').checked = Boolean(data?.enabled);
+      for (const key of ['url', 'accountId', 'token', 'nameInbox']) $('chatwoot-' + key).value = data?.[key] || '';
+      for (const flag of CHATWOOT_FLAGS) $('chatwoot-' + flag).checked = Boolean(data?.[flag]);
+      showChatwootHook(data?.webhook_url);
+      return data || {};
+    };
+  },
 };
-$('logout').onclick=()=>busy($('logout'),async()=>{await accountRequest('/logout','POST',{});signOut();});
+function showChatwootHook(url) { $('chatwoot-hook').textContent = url || ''; $('chatwoot-hook-field').hidden = !url; }
+async function loadTab(tab) {
+  if (loadedTabs.has(tab)) return;
+  const name = detailName, marks = loadedTabs, form = $(tab + '-form'), error = $(tab + '-error');
+  const submit = form.querySelector('[type="submit"]');
+  marks.add(tab); submit.disabled = true; error.textContent = '';
+  if (tab === 'webhook' || tab === 'websocket') renderEventChecks($(tab + '-events'), DEFAULT_EVENTS);
+  try {
+    const apply = await tabLoaders[tab](encodeURIComponent(name));
+    if (marks !== loadedTabs) return; // another instance was opened meanwhile
+    loadedData[tab] = apply(); syncDependentFields(); submit.disabled = false;
+  } catch (failure) {
+    if (marks !== loadedTabs) return;
+    marks.delete(tab); error.textContent = failure.message;
+  }
+}
+function saveTab(tab, endpoint, buildBody, done) {
+  $(tab + '-form').onsubmit = event => {
+    event.preventDefault();
+    const name = detailName;
+    busy(event.submitter, async () => {
+      const body = buildBody();
+      const result = await request('/' + endpoint + '/set/' + encodeURIComponent(name), 'POST', body);
+      if (name === detailName) { loadedData[tab] = {...loadedData[tab], ...(body[endpoint] || body)}; done?.(result); }
+      notify('Configuração salva.');
+    }, $(tab + '-error'));
+  };
+}
+saveTab('behavior', 'settings', () => {
+  const body = Object.fromEntries(BEHAVIOR_FLAGS.map(flag => [flag, $('set-' + flag).checked]));
+  body.msgCall = $('set-msgCall').value.trim();
+  if (typeof loadedData.behavior?.wavoipToken === 'string') body.wavoipToken = loadedData.behavior.wavoipToken;
+  return body;
+});
+saveTab('webhook', 'webhook', () => {
+  const enabled = $('webhook-enabled').checked;
+  const value = $('webhook-url').value.trim();
+  const url = value ? validWebhookUrl(value) : '';
+  if (enabled && !url) throw Error('Informe a URL do webhook.');
+  const events = checkedEvents($('webhook-events'));
+  if (enabled && !events.length) throw Error('Escolha pelo menos um evento.');
+  let headers;
+  try { headers = JSON.parse($('webhook-headers').value || '{}'); } catch { throw Error('Os cabeçalhos precisam ser um JSON válido.'); }
+  if (!headers || Array.isArray(headers) || typeof headers !== 'object' || Object.values(headers).some(x => typeof x !== 'string')) throw Error('Use um objeto JSON com cabeçalhos de texto.');
+  return {webhook: {enabled, url, events, headers, byEvents: $('webhook-by-events').checked, base64: $('webhook-base64').checked}};
+});
+saveTab('websocket', 'websocket', () => {
+  const enabled = $('websocket-enabled').checked, events = checkedEvents($('websocket-events'));
+  if (enabled && !events.length) throw Error('Escolha pelo menos um evento.');
+  return {websocket: {enabled, events}};
+});
+saveTab('proxy', 'proxy', () => {
+  const enabled = $('proxy-enabled').checked;
+  const value = id => enabled ? $('proxy-' + id).value.trim() : '';
+  return {enabled, protocol: value('protocol'), host: value('host'), port: value('port'), username: value('username'), password: enabled ? $('proxy-password').value : ''};
+});
+saveTab('chatwoot', 'chatwoot', () => {
+  // Start from the stored record so options this form does not show are preserved.
+  const body = Object.fromEntries(Object.entries(loadedData.chatwoot || {}).filter(([key, value]) => value !== null && key !== 'webhook_url'));
+  body.enabled = $('chatwoot-enabled').checked;
+  for (const key of ['url', 'accountId', 'token', 'nameInbox']) body[key] = $('chatwoot-' + key).value.trim();
+  for (const flag of CHATWOOT_FLAGS) body[flag] = $('chatwoot-' + flag).checked;
+  return body;
+}, result => showChatwootHook(result?.webhook_url));
+for (const id of ['set-rejectCall', 'webhook-enabled', 'proxy-enabled', 'chatwoot-enabled']) $(id).addEventListener('change', syncDependentFields);
+$('chatwoot-hook-copy').onclick = () => copyText($('chatwoot-hook').textContent, 'URL copiada.');
+for (const item of document.querySelectorAll('[data-tab]')) item.onclick = () => selectDetailTab(item.dataset.tab);
+$('detail-connect').onclick = () => openQr(detailName);
+$('detail-restart').onclick = () => {
+  const name = detailName;
+  busy($('detail-restart'), async () => { await request('/instance/restart/' + encodeURIComponent(name), 'POST', {}); notify('Instância reiniciada.'); await loadInstances(); });
+};
+$('detail-logout').onclick = async () => {
+  const name = detailName;
+  if (!await confirmAction({title: 'Desconectar WhatsApp?', text: 'A instância "' + name + '" continua salva, mas para de enviar e receber até você ler um novo QR code.', confirm: 'Desconectar'})) return;
+  busy($('detail-logout'), async () => { await request('/instance/logout/' + encodeURIComponent(name), 'DELETE'); notify('WhatsApp desconectado.'); await loadInstances(); });
+};
+$('detail-delete').onclick = async () => {
+  const name = detailName;
+  if (!await confirmAction({title: 'Excluir instância?', text: 'A instância "' + name + '" será desconectada e apagada. Integrações que usam o token dela deixam de funcionar.', confirm: 'Excluir instância'})) return;
+  busy($('detail-delete'), async () => { await request('/instance/delete/' + encodeURIComponent(name), 'DELETE'); notify('Instância excluída.'); showView('instances'); await loadInstances(); });
+};
+$('detail-send').onclick = () => { showView('messages'); $('send-instance').value = detailName; renderPreview(); };
+$('detail-api').onclick = () => { $('ai-instance').value = detailName; showView('api'); window.scrollTo({top: 0}); };
+
+function openCreate() { $('create-error').textContent = ''; $('create-dialog').showModal(); $('instance-name').focus(); }
+async function renderQr() {
+  $('qr-error').textContent = '';
+  const name = qrName;
+  const data = await request('/instance/connect/' + encodeURIComponent(name));
+  if (name !== qrName || !$('qr-dialog').open) return;
+  if (data.instance?.state === 'open' || data.instance?.status === 'open') {
+    $('qr-dialog').close(); notify('WhatsApp conectado.'); await loadInstances(); return;
+  }
+  const base64 = data.base64 || data.qrcode?.base64;
+  $('qr-body').replaceChildren();
+  if (typeof base64 === 'string' && /^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/=\s]+$/.test(base64)) {
+    const image = node('img'); image.src = base64; image.alt = 'QR code para conectar ' + name; $('qr-body').append(image);
+  } else {
+    $('qr-body').append(node('p', 'O QR code ainda está sendo gerado. Aguarde alguns segundos e clique em Gerar novo QR code.'));
+  }
+}
+function openQr(name) {
+  clearInterval(qrTimer); qrName = name; $('qr-name').textContent = name;
+  $('qr-body').replaceChildren(icon('loader-circle')); $('qr-dialog').showModal();
+  busy($('qr-refresh'), renderQr, $('qr-error'));
+  qrTimer = setInterval(async () => {
+    try {
+      const data = await request('/instance/connectionState/' + encodeURIComponent(name));
+      if (qrName !== name) return;
+      if (data.instance?.state === 'open') { $('qr-dialog').close(); notify('WhatsApp conectado.'); await loadInstances(); }
+    } catch (error) { if (qrName === name) $('qr-error').textContent = error.message; }
+  }, 8000);
+}
+
+/* ---------- Login ---------- */
+function setLoginMode(setup) {
+  setupRequired = setup;
+  $('login-title').textContent = setup ? 'Criar o primeiro administrador' : 'Entrar no Troven WPP';
+  $('login-description').textContent = setup ? 'Esta instalação ainda não tem contas. Crie a sua para começar.' : 'Use a conta criada pelo administrador da sua equipe.';
+  $('setup-name-label').hidden = !setup; $('setup-key-label').hidden = !setup;
+  $('login-name').required = setup; $('setup-key').required = setup;
+  $('login-password').minLength = setup ? 12 : 1;
+  $('login-password').autocomplete = setup ? 'new-password' : 'current-password';
+  $('login-submit-label').textContent = setup ? 'Criar administrador' : 'Entrar';
+  $('login-help').textContent = setup ? 'Senha com pelo menos 12 caracteres. Depois, entre sempre com e-mail e senha.' : 'A sessão fica ativa por até 30 dias neste navegador.';
+  $('login-submit').disabled = false;
+}
+async function enterWorkspace(user) {
+  currentUser = user; await loadInstances();
+  $('session-loading').hidden = true; $('login').hidden = true; $('workspace').hidden = false; $('login-password').value = ''; $('setup-key').value = '';
+  $('account-name').textContent = user.name; $('account-role').textContent = roleLabels[user.role] || user.role;
+  $('account-avatar').textContent = initials(user.name);
+  $('team-nav').hidden = !isAdmin(); $('ai-token-option').hidden = !isAdmin();
+  for (const item of document.querySelectorAll('[data-admin]')) item.hidden = !isAdmin();
+  $('api-address').textContent = location.origin;
+  route();
+  clearInterval(refreshTimer); refreshTimer = setInterval(() => { if (!document.hidden) loadInstances().catch(error => { if (currentUser) notify(error.message, true); }); }, 30000);
+}
+$('login-form').onsubmit = event => {
+  event.preventDefault(); $('login-error').textContent = '';
+  busy(event.submitter, async () => {
+    const payload = {email: $('login-email').value.trim(), password: $('login-password').value};
+    if (setupRequired) { payload.name = $('login-name').value.trim(); payload.apiKey = $('setup-key').value; }
+    const data = await accountRequest(setupRequired ? '/setup' : '/login', 'POST', payload);
+    await enterWorkspace(data.user);
+  }, $('login-error'));
+};
+$('logout').onclick = () => busy($('logout'), async () => { await accountRequest('/logout', 'POST', {}); signOut(); });
+// Restore an existing session before showing the login screen (avoids a login flash on reload).
 async function initializeAccount() {
-  currentUser=null;
-  $('login').hidden=true;$('workspace').hidden=true;$('session-loading').hidden=false;
-  $('session-loading').setAttribute('aria-busy','true');
-  $('session-loading-label').hidden=false;$('session-loading-error').hidden=true;$('session-loading-retry').hidden=true;
+  currentUser = null;
+  $('login').hidden = true; $('workspace').hidden = true; $('session-loading').hidden = false;
+  $('session-loading').setAttribute('aria-busy', 'true');
+  $('session-loading-label').hidden = false; $('session-loading-error').hidden = true; $('session-loading-retry').hidden = true;
   try {
     let user;
-    try{user=(await accountRequest('/me')).user;}
-    catch(error){if(error.status!==401)throw error;}
-    if(user){await enterWorkspace(user);return;}
-    const status=await accountRequest('/status');
+    try { user = (await accountRequest('/me')).user; }
+    catch (error) { if (error.status !== 401) throw error; }
+    if (user) { await enterWorkspace(user); return; }
+    const status = await accountRequest('/status');
     setLoginMode(status.setupRequired);
-    $('session-loading').hidden=true;$('login').hidden=false;
-  }catch(error){
-    $('session-loading-label').hidden=true;
-    $('session-loading-error').textContent='Não foi possível carregar seu espaço. Confira sua conexão e tente novamente.';
-    $('session-loading-error').hidden=false;$('session-loading-retry').hidden=false;
-  }finally{
-    $('session-loading').setAttribute('aria-busy','false');
+    $('session-loading').hidden = true; $('login').hidden = false;
+  } catch {
+    $('session-loading-label').hidden = true;
+    $('session-loading-error').textContent = 'Não foi possível abrir o painel. Confira sua conexão e tente novamente.';
+    $('session-loading-error').hidden = false; $('session-loading-retry').hidden = false;
+  } finally {
+    $('session-loading').setAttribute('aria-busy', 'false');
   }
 }
-$('session-loading-retry').onclick=initializeAccount;
-$('new-instance').onclick=openCreate;
-$('refresh').onclick=()=>busy($('refresh'),loadInstances);
-$('search').oninput=renderInstances;
-for(const button of document.querySelectorAll('[data-view]'))button.onclick=()=>showView(button.dataset.view);
-for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>$(button.dataset.close).close();
-$('qr-dialog').addEventListener('close',()=>{clearInterval(qrTimer);qrName='';$('qr-body').replaceChildren();});
-$('qr-refresh').onclick=()=>busy($('qr-refresh'),renderQr,$('qr-error'));
-$('create-form').onsubmit=event=>{
-  event.preventDefault();$('create-error').textContent='';const name=$('instance-name').value.trim();
-  if(!name){$('create-error').textContent='Informe o nome da conexão.';return;}
-  busy(event.submitter,async()=>{
-    const payload={instanceName:name,integration:'WHATSAPP-BAILEYS',qrcode:true};
-    const webhookUrl=$('create-webhook-url').value.trim();
-    if(webhookUrl)payload.webhook={enabled:true,url:validWebhookUrl(webhookUrl),events:['MESSAGES_UPSERT','CONNECTION_UPDATE','SEND_MESSAGE'],byEvents:false,base64:false};
-    await request('/instance/create','POST',payload);
-    $('create-dialog').close();$('instance-name').value='';$('create-webhook-url').value='';notify('Conexão criada. Leia o QR code para continuar.');
-    await loadInstances();openQr(name);
-  },$('create-error'));
-};
-$('message-type').onchange=()=>{
-  const text=$('message-type').value==='sendText';
-  $('text-label').hidden=!text;$('message-text').required=text;$('interactive-fields').hidden=text;
-  $('message-title').required=!text;$('items').required=!text;
-  $('list-button').parentElement.hidden=$('message-type').value!=='sendList';
-};
-$('message-form').onsubmit=event=>{
-  event.preventDefault();$('send-result').textContent='';
-  busy(event.submitter,async()=>{
-    const name=$('send-instance').value, number=$('number').value.trim(), kind=$('message-type').value;
-    if(!name)throw Error('Selecione uma conexão ativa.');
-    const body={number};
-    if(kind==='sendText')body.text=$('message-text').value;
+$('session-loading-retry').onclick = initializeAccount;
+
+/* ---------- Messages ---------- */
+function setMessageKind(kind) {
+  messageKind = kind;
+  for (const item of document.querySelectorAll('[data-type]')) item.setAttribute('aria-checked', String(item.dataset.type === kind));
+  const text = kind === 'sendText';
+  $('text-label').hidden = !text; $('message-text').required = text; $('interactive-fields').hidden = text;
+  $('message-title').required = !text; $('items').required = !text;
+  $('list-button-field').hidden = kind !== 'sendList';
+  $('items-hint').textContent = kind === 'sendButtons' ? 'Até 3 botões de resposta.' : 'Até 10 itens na lista.';
+  renderPreview();
+}
+function messageItems() { return $('items').value.split('\n').map(x => x.trim()).filter(Boolean); }
+function renderPreview() {
+  const bubble = $('preview-bubble'); bubble.replaceChildren(); bubble.className = 'bubble';
+  if (messageKind === 'sendText') {
+    const text = $('message-text').value;
+    if (!text.trim()) { bubble.classList.add('is-empty'); bubble.textContent = 'Sua mensagem aparece aqui.'; return; }
+    bubble.textContent = text; return;
+  }
+  const title = $('message-title').value.trim(), description = $('description').value.trim(), footer = $('message-footer').value.trim();
+  if (!title && !description && !messageItems().length) { bubble.classList.add('is-empty'); bubble.textContent = 'Preencha título e opções para ver a prévia.'; return; }
+  if (title) bubble.append(node('strong', title));
+  if (description) bubble.append(node('span', description));
+  if (footer) bubble.append(node('small', footer));
+  const options = node('div', undefined, 'bubble-buttons');
+  if (messageKind === 'sendButtons') for (const item of messageItems().slice(0, 3)) options.append(node('span', item));
+  else options.append(node('span', $('list-button').value.trim() || 'Ver opções'));
+  bubble.append(options);
+}
+for (const item of document.querySelectorAll('[data-type]')) item.onclick = () => setMessageKind(item.dataset.type);
+for (const id of ['message-text', 'message-title', 'description', 'message-footer', 'items', 'list-button']) $(id).addEventListener('input', renderPreview);
+$('message-form').onsubmit = event => {
+  event.preventDefault();
+  busy(event.submitter, async () => {
+    const name = $('send-instance').value, number = $('number').value.trim(), kind = messageKind;
+    if (!name) throw Error('Selecione uma instância conectada.');
+    const body = {number};
+    if (kind === 'sendText') body.text = $('message-text').value;
     else {
-      const items=$('items').value.split('\n').map(x=>x.trim()).filter(Boolean);
-      const limit=kind==='sendButtons'?3:10;
-      if(!items.length || items.length>limit)throw Error('Informe entre 1 e '+limit+' opções.');
-      body.title=$('message-title').value.trim();body.description=$('description').value;
-      if(kind==='sendButtons')body.buttons=items.map((text,i)=>({type:'reply',displayText:text,id:'troven-'+(i+1)}));
-      else {body.buttonText=$('list-button').value.trim() || 'Ver opções';body.sections=[{title:'Opções',rows:items.map((text,i)=>({title:text,description:'',rowId:'troven-'+(i+1)}))}];}
+      const items = messageItems(); const limit = kind === 'sendButtons' ? 3 : 10;
+      if (!items.length || items.length > limit) throw Error('Informe entre 1 e ' + limit + ' opções.');
+      body.title = $('message-title').value.trim(); body.description = $('description').value;
+      const footer = $('message-footer').value.trim();
+      if (kind === 'sendButtons') { if (footer) body.footer = footer; body.buttons = items.map((text, i) => ({type: 'reply', displayText: text, id: 'troven-' + (i + 1)})); }
+      else { body.footerText = footer; body.buttonText = $('list-button').value.trim() || 'Ver opções'; body.sections = [{title: 'Opções', rows: items.map((text, i) => ({title: text, description: '', rowId: 'troven-' + (i + 1)}))}]; }
     }
-    const data=await request('/message/'+kind+'/'+encodeURIComponent(name),'POST',body);
-    $('send-result').textContent='Mensagem aceita pela API'+(data.key?.id?' · ID '+data.key.id:'')+'. Confira o recebimento no aparelho de destino.';
-  },$('send-result'));
+    const data = await request('/message/' + kind + '/' + encodeURIComponent(name), 'POST', body);
+    $('send-result').textContent = 'Mensagem aceita pela API' + (data.key?.id ? ' (ID ' + data.key.id + ')' : '') + '. Confira o recebimento no aparelho de destino.';
+  }, $('send-result'));
 };
 
+/* ---------- API & AI integration ---------- */
+const EXAMPLE_NUMBER = '5511999999999';
+const ENDPOINTS = [
+  {title: 'Enviar texto', method: 'POST', path: '/message/sendText/{instance}', about: 'Envia uma mensagem de texto. Aceita delay (ms) para simular digitação.', body: {number: EXAMPLE_NUMBER, text: 'Olá! Seu pedido foi confirmado.'}},
+  {title: 'Enviar imagem, vídeo ou documento', method: 'POST', path: '/message/sendMedia/{instance}', about: 'mediatype: image, video, document ou audio. media pode ser uma URL pública ou base64.', body: {number: EXAMPLE_NUMBER, mediatype: 'image', mimetype: 'image/jpeg', caption: 'Seu comprovante', media: 'https://exemplo.com/comprovante.jpg', fileName: 'comprovante.jpg'}},
+  {title: 'Enviar áudio (como gravado)', method: 'POST', path: '/message/sendWhatsAppAudio/{instance}', about: 'Envia como mensagem de voz. audio pode ser URL ou base64.', body: {number: EXAMPLE_NUMBER, audio: 'https://exemplo.com/audio.mp3'}},
+  {title: 'Enviar botões', method: 'POST', path: '/message/sendButtons/{instance}', about: 'Até 3 botões de resposta. A escolha do cliente chega no webhook MESSAGES_UPSERT.', body: {number: EXAMPLE_NUMBER, title: 'Confirma o horário?', description: 'Amanhã às 14h', footer: 'Troven', buttons: [{type: 'reply', displayText: 'Confirmar', id: 'confirmar'}, {type: 'reply', displayText: 'Remarcar', id: 'remarcar'}]}},
+  {title: 'Enviar lista de opções', method: 'POST', path: '/message/sendList/{instance}', about: 'Até 10 itens. footerText é obrigatório (pode ser vazio).', body: {number: EXAMPLE_NUMBER, title: 'Como podemos ajudar?', description: 'Escolha uma opção', footerText: 'Troven', buttonText: 'Ver opções', sections: [{title: 'Atendimento', rows: [{title: 'Segunda via', description: 'Boleto ou fatura', rowId: 'segunda-via'}, {title: 'Falar com a equipe', description: '', rowId: 'humano'}]}]}},
+  {title: 'Verificar se o número tem WhatsApp', method: 'POST', path: '/chat/whatsappNumbers/{instance}', about: 'Retorna exists e jid para cada número.', body: {numbers: [EXAMPLE_NUMBER]}},
+  {title: 'Buscar mensagens de uma conversa', method: 'POST', path: '/chat/findMessages/{instance}', about: 'Filtra por remoteJid (número@s.whatsapp.net). Use page e offset para paginar.', body: {where: {key: {remoteJid: EXAMPLE_NUMBER + '@s.whatsapp.net'}}, page: 1, offset: 20}},
+  {title: 'Estado da instância', method: 'GET', path: '/instance/connectionState/{instance}', about: 'instance.state: open (conectada), connecting ou close.'},
+  {title: 'Gerar QR code', method: 'GET', path: '/instance/connect/{instance}', about: 'Retorna base64 (imagem PNG) e pairingCode para conectar o WhatsApp.'},
+  {title: 'Configurar webhook', method: 'POST', path: '/webhook/set/{instance}', about: 'Define a URL que recebe os eventos da instância.', body: {webhook: {enabled: true, url: 'https://seu-sistema.com/webhook', events: DEFAULT_EVENTS, byEvents: false, base64: false}}},
+  {title: 'Listar instâncias', method: 'GET', path: '/instance/fetchInstances', global: true, about: 'Exige a chave global. Com o token de uma instância, retorna só ela.'},
+  {title: 'Criar instância', method: 'POST', path: '/instance/create', global: true, about: 'Exige a chave global. A resposta traz o token da nova instância.', body: {instanceName: 'atendimento', integration: 'WHATSAPP-BAILEYS', qrcode: true}},
+];
+function selectedInstance() { return instances.find(item => item.name === $('ai-instance').value) || null; }
+function resolvePath(path, instance) {
+  const value = instance ? encodeURIComponent(instance.name) : '{instancia}';
+  return path.replace(/\{instance\}|\{instanceName\}/g, value);
+}
+function snippets(endpoint, instance) {
+  const url = location.origin + resolvePath(endpoint.path, instance);
+  const keyVar = endpoint.global ? 'TROVEN_API_KEY' : 'TROVEN_TOKEN';
+  const hasBody = ['POST', 'PUT', 'PATCH'].includes(endpoint.method);
+  const json = endpoint.body ? JSON.stringify(endpoint.body, null, 2) : '{}';
+  return {
+    cURL: 'curl -X ' + endpoint.method + " '" + url + "' \\\n  -H \"apikey: $" + keyVar + '"' + (hasBody ? " \\\n  -H 'Content-Type: application/json' \\\n  -d '" + json.replace(/'/g, "'\\''") + "'" : ''),
+    JavaScript: "const response = await fetch('" + url + "', {\n  method: '" + endpoint.method + "',\n  headers: {\n    apikey: process.env." + keyVar + ',' + (hasBody ? "\n    'Content-Type': 'application/json'," : '') + '\n  },' + (hasBody ? '\n  body: JSON.stringify(' + json.replace(/\n/g, '\n  ') + '),' : '') + '\n});\nconst data = await response.json();',
+    Python: 'import os, requests\n\nresponse = requests.' + endpoint.method.toLowerCase() + '(\n    "' + url + '",\n    headers={"apikey": os.environ["' + keyVar + '"]},' + (hasBody ? '\n    json=' + json.replace(/\btrue\b/g, 'True').replace(/\bfalse\b/g, 'False').replace(/\bnull\b/g, 'None').replace(/\n/g, '\n    ') + ',' : '') + '\n    timeout=30,\n)\ndata = response.json()',
+  };
+}
+function codeBlock(sources) {
+  const wrap = node('div', undefined, 'code');
+  const head = node('div', undefined, 'code-head'); const tabs = node('div', undefined, 'code-tabs'); tabs.setAttribute('role', 'tablist');
+  const pre = node('pre'); let active = Object.keys(sources)[0];
+  const select = name => { active = name; pre.textContent = sources[name]; for (const tab of tabs.children) tab.setAttribute('aria-selected', String(tab.textContent === name)); };
+  for (const name of Object.keys(sources)) { const tab = node('button', name); tab.type = 'button'; tab.setAttribute('role', 'tab'); tab.onclick = () => select(name); tabs.append(tab); }
+  head.append(tabs, copyButton(() => sources[active], 'Copiar', 'Código copiado.', 'btn-on-dark'));
+  wrap.append(head, pre); select(active); return wrap;
+}
+function methodBadge(method) { return node('span', method, 'method method-' + method.toLowerCase()); }
+function endpointPrompt(endpoint, instance) {
+  return [
+    'Preciso integrar meu sistema com a API de WhatsApp Troven WPP (compatível com Evolution API v2).',
+    '', 'Endpoint: ' + endpoint.method + ' ' + location.origin + resolvePath(endpoint.path, instance),
+    'Autenticação: cabeçalho HTTP apikey com ' + (endpoint.global ? 'a chave global (variável de ambiente TROVEN_API_KEY).' : 'o token da instância (variável de ambiente TROVEN_TOKEN).'),
+    endpoint.about ? 'Observação: ' + endpoint.about : '',
+    endpoint.body ? '\nCorpo JSON de exemplo:\n```json\n' + JSON.stringify(endpoint.body, null, 2) + '\n```' : '',
+    '', 'Especificação OpenAPI completa: ' + location.origin + '/docs/openapi.json',
+    '', 'Escreva o código para chamar este endpoint a partir do meu backend, com tratamento de erros e o token lido de variável de ambiente. Pergunte qual linguagem eu uso se não estiver claro.',
+  ].filter(line => line !== '').join('\n');
+}
+function renderEndpoint(endpoint, instance) {
+  const item = node('details', undefined, 'endpoint');
+  const summary = node('summary'); const title = node('span', undefined, 'endpoint-title');
+  title.append(node('strong', endpoint.title), node('code', resolvePath(endpoint.path, instance)));
+  summary.append(methodBadge(endpoint.method), title, icon('chevron-down')); item.append(summary);
+  item.addEventListener('toggle', () => {
+    if (!item.open || item.querySelector('.endpoint-body')) return;
+    const body = node('div', undefined, 'endpoint-body');
+    if (endpoint.about) body.append(node('p', endpoint.about));
+    body.append(codeBlock(snippets(endpoint, instance)));
+    const actions = node('div', undefined, 'row-actions');
+    actions.append(copyButton(() => endpointPrompt(endpoint, selectedInstance()), 'Copiar para IA', 'Texto para IA copiado. Cole no seu assistente.'));
+    body.append(actions); item.append(body);
+  });
+  return item;
+}
+function credentialRow(list, label, valueNode, ...actions) {
+  const dd = node('dd'); dd.append(valueNode, ...actions); list.append(node('dt', label), dd);
+}
+function secretValue(secret) {
+  const mask = '•'.repeat(24); const value = node('span', mask, 'value'); let shown = false;
+  const reveal = iconButton('Mostrar token', 'eye');
+  reveal.onclick = () => { shown = !shown; value.textContent = shown ? secret : mask; reveal.replaceChildren(icon(shown ? 'eye-off' : 'eye')); reveal.setAttribute('aria-label', shown ? 'Ocultar token' : 'Mostrar token'); reveal.title = reveal.getAttribute('aria-label'); };
+  return [value, reveal, copyButton(secret, '', 'Token copiado. Guarde em local seguro.', 'btn-ghost')];
+}
+function renderCredentials(instance) {
+  const list = $('credentials'); list.replaceChildren();
+  credentialRow(list, 'URL base', node('span', location.origin, 'value'), copyButton(location.origin, '', 'URL copiada.', 'btn-ghost'));
+  credentialRow(list, 'Cabeçalho', node('span', 'apikey: <token>', 'value'));
+  if (instance && instance.token) {
+    credentialRow(list, 'Token de ' + instance.name, ...secretValue(instance.token));
+  } else if (instance) {
+    credentialRow(list, 'Token de ' + instance.name, node('span', isAdmin() ? 'Token indisponível para esta instância.' : 'Visível só para administradores. Peça o token a um administrador.', 'muted'));
+  } else {
+    credentialRow(list, 'Token da instância', node('span', 'Selecione uma instância acima para ver o token dela.', 'muted'));
+  }
+  credentialRow(list, 'Chave global', node('span', 'AUTHENTICATION_API_KEY do servidor. Não aparece no painel. Necessária para criar e listar instâncias e para o MCP.', 'muted'));
+  credentialRow(list, 'MCP (agentes de IA)', node('span', location.origin + '/mcp', 'value'), copyButton(location.origin + '/mcp', '', 'Endereço MCP copiado.', 'btn-ghost'));
+  credentialRow(list, 'OpenAPI', node('span', location.origin + '/docs/openapi.json', 'value'), copyButton(location.origin + '/docs/openapi.json', '', 'URL copiada.', 'btn-ghost'));
+}
+function buildPrompt() {
+  const instance = selectedInstance();
+  const name = instance ? instance.name : '{instancia}';
+  const encoded = instance ? encodeURIComponent(instance.name) : '{instancia}';
+  const goal = $('ai-goal').value.trim();
+  const token = isAdmin() && $('ai-include-token').checked && instance?.token ? instance.token : '';
+  const lines = [
+    '# Integração com o Troven WPP (API de WhatsApp)', '',
+    'Quero que você me ajude a integrar meu sistema ao Troven WPP, uma API REST de WhatsApp compatível com a Evolution API v2 (base 2.4.0-rc2, conexão via WhatsApp Web/Baileys).', '',
+    '## Objetivo', goal || '(Descreva aqui o que você quer construir.)', '',
+    '## Acesso',
+    '- URL base: ' + location.origin,
+    '- Autenticação: cabeçalho HTTP `apikey` em todas as requisições.',
+    '- Instância: `' + name + '`' + (instance ? ', estado atual: ' + (stateLabels[instance.state] || instance.state || 'desconhecido') : '') + '. Ela vai no final das rotas, ex.: `/message/sendText/' + encoded + '`.',
+    token ? '- Token da instância: `' + token + '` (guarde na variável de ambiente TROVEN_TOKEN; nunca no front-end nem no Git).' : '- Token da instância: use a variável de ambiente `TROVEN_TOKEN` (o valor está no painel Troven, em API e integrações). Vale para as rotas da própria instância.',
+    '- Chave global (`TROVEN_API_KEY`): só necessária para criar/listar instâncias e para o MCP.',
+    '- Especificação OpenAPI completa: ' + location.origin + '/docs/openapi.json',
+    '- Documentação interativa: ' + location.origin + '/docs/',
+    '- Números: DDI + DDD + número, só dígitos (ex.: 5511999999999). Em respostas e webhooks o contato aparece como `5511999999999@s.whatsapp.net`.', '',
+    '## Endpoints principais',
+  ];
+  for (const endpoint of ENDPOINTS) {
+    lines.push('', '### ' + endpoint.title, '`' + endpoint.method + ' ' + resolvePath(endpoint.path, instance) + '`' + (endpoint.global ? ' (chave global)' : ''));
+    if (endpoint.about) lines.push(endpoint.about);
+    if (endpoint.body) lines.push('```json', JSON.stringify(endpoint.body, null, 2), '```');
+  }
+  lines.push('', '## Receber mensagens (webhook)',
+    'Configure com `POST /webhook/set/' + encoded + '` (exemplo acima) ou pelo painel. O Troven envia um POST JSON para a sua URL a cada evento.',
+    'Eventos úteis: MESSAGES_UPSERT (mensagem recebida ou enviada), MESSAGES_UPDATE (entregue/lida), SEND_MESSAGE, CONNECTION_UPDATE (conectou/caiu), QRCODE_UPDATED.',
+    'Formato aproximado de uma mensagem recebida (confira com um evento real):',
+    '```json', JSON.stringify({event: 'messages.upsert', instance: name, data: {key: {remoteJid: EXAMPLE_NUMBER + '@s.whatsapp.net', fromMe: false, id: '3EB0...'}, pushName: 'Cliente', message: {conversation: 'Olá, quero saber do meu pedido'}, messageType: 'conversation', messageTimestamp: 1765400000}, date_time: '2026-12-11T10:00:00.000Z', server_url: location.origin, apikey: '<token da instância>'}, null, 2), '```',
+    '- Texto simples vem em `data.message.conversation`; texto com formatação ou resposta em `data.message.extendedTextMessage.text`.',
+    '- Resposta de botão: `data.message.buttonsResponseMessage.selectedButtonId`. Resposta de lista: `data.message.listResponseMessage.singleSelectReply.selectedRowId`.',
+    '- Ignore eventos com `data.key.fromMe = true` para não responder às próprias mensagens.',
+    '- Responda ao webhook com HTTP 200 rapidamente e processe em segundo plano.', '',
+    '## MCP (opcional, para agentes de IA)',
+    'Servidor MCP Streamable HTTP em ' + location.origin + '/mcp com cabeçalho `apikey` (chave global). Ferramentas: list_instances, create_instance, connect_instance, connection_state, send_text, set_webhook, get_webhook, api_request, api_documentation.', '',
+    '## Regras importantes',
+    '- HTTP 200/201 significa que a API aceitou o envio, não que a mensagem foi entregue. Use MESSAGES_UPDATE para acompanhar o status.',
+    '- Não repita envios automaticamente sem controle de duplicidade.',
+    '- Botões: no máximo 3. Listas: no máximo 10 itens. Respeite as regras do WhatsApp contra spam.',
+    '- Chame a API sempre do backend; nunca exponha o token no navegador ou app.', '',
+    'Com base nisso, gere o código da integração na stack que eu usar (pergunte se eu não disser), com tratamento de erros e configuração por variáveis de ambiente.');
+  return lines.join('\n');
+}
+function renderApi() {
+  const instance = selectedInstance();
+  renderCredentials(instance);
+  $('endpoints-common').replaceChildren(...ENDPOINTS.map(endpoint => renderEndpoint(endpoint, instance)));
+  if (!$('ai-preview').hidden) $('ai-preview').textContent = buildPrompt();
+  if (!$('endpoints-all').hidden) renderCatalog();
+}
+$('ai-instance').onchange = renderApi;
+$('ai-include-token').onchange = () => { if (!$('ai-preview').hidden) $('ai-preview').textContent = buildPrompt(); };
+$('ai-goal').oninput = () => { if (!$('ai-preview').hidden) $('ai-preview').textContent = buildPrompt(); };
+$('ai-copy').onclick = async () => {
+  if (await copyText(buildPrompt(), 'Texto copiado. Cole no ChatGPT, Claude ou outra IA.')) {
+    const target = $('ai-copy'); target.replaceChildren(icon('check'), node('span', 'Copiado'));
+    setTimeout(() => target.replaceChildren(icon('copy'), node('span', 'Copiar para IA')), 2000);
+  }
+};
+$('ai-preview-toggle').onclick = () => {
+  const preview = $('ai-preview'); preview.hidden = !preview.hidden;
+  if (!preview.hidden) preview.textContent = buildPrompt();
+  $('ai-preview-toggle').textContent = preview.hidden ? 'Ver texto' : 'Ocultar texto';
+  $('ai-preview-toggle').setAttribute('aria-expanded', String(!preview.hidden));
+};
+function selectTab(all) {
+  $('tab-common').setAttribute('aria-selected', String(!all)); $('tab-all').setAttribute('aria-selected', String(all));
+  $('endpoints-common').hidden = all; $('endpoints-all').hidden = !all;
+  if (all) renderCatalog();
+}
+$('tab-common').onclick = () => selectTab(false);
+$('tab-all').onclick = () => selectTab(true);
+$('endpoint-search').oninput = () => renderCatalog();
+function loadOpenapi() {
+  openapiPromise ||= fetch('/docs/openapi.json', {cache: 'no-store', signal: AbortSignal.timeout(20000)})
+    .then(response => { if (!response.ok) throw Error('HTTP ' + response.status); return response.json(); })
+    .then(data => (openapi = data))
+    .catch(error => { openapiPromise = null; throw error; });
+  return openapiPromise;
+}
+function resolveRef(schema, depth = 0) {
+  if (!schema || typeof schema !== 'object' || depth > 8) return schema;
+  if (Array.isArray(schema)) return schema.map(item => resolveRef(item, depth + 1));
+  if (typeof schema.$ref === 'string' && schema.$ref.startsWith('#/')) {
+    let target = openapi; for (const key of schema.$ref.slice(2).split('/')) target = target?.[key];
+    return resolveRef(target, depth + 1);
+  }
+  return Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, resolveRef(value, depth + 1)]));
+}
+function exampleFrom(schema, depth = 0) {
+  if (!schema || depth > 4) return undefined;
+  if (schema.example !== undefined) return schema.example;
+  if (schema.enum) return schema.enum[0];
+  if (schema.oneOf || schema.anyOf) return exampleFrom((schema.oneOf || schema.anyOf)[0], depth + 1);
+  if (schema.type === 'object' || schema.properties) {
+    const keys = Object.keys(schema.properties || {}); const required = schema.required || [];
+    const chosen = required.length ? keys.filter(key => required.includes(key)) : keys.slice(0, 4);
+    return Object.fromEntries(chosen.map(key => [key, key === 'number' ? EXAMPLE_NUMBER : exampleFrom(schema.properties[key], depth + 1)]));
+  }
+  if (schema.type === 'array') { const item = exampleFrom(schema.items, depth + 1); return item === undefined ? [] : [item]; }
+  return {string: 'texto', integer: 0, number: 0, boolean: false}[schema.type];
+}
+async function renderCatalog() {
+  const target = $('endpoint-catalog');
+  if (!openapi) {
+    target.replaceChildren(node('p', 'Carregando a lista completa…', 'catalog-note'));
+    try { await loadOpenapi(); } catch { target.replaceChildren(node('p', 'Não foi possível carregar /docs/openapi.json. Abra a documentação interativa para ver todos os endpoints.', 'catalog-note')); return; }
+  }
+  const instance = selectedInstance(); const query = $('endpoint-search').value.trim().toLowerCase();
+  const groups = new Map();
+  for (const [path, operations] of Object.entries(openapi.paths || {})) {
+    if (path.startsWith('/console/') || path === '/') continue;
+    for (const [method, operation] of Object.entries(operations)) {
+      if (!['get', 'post', 'put', 'patch', 'delete'].includes(method)) continue;
+      if (query && !(method + ' ' + path).toLowerCase().includes(query)) continue;
+      const tag = operation.tags?.[0] || 'outros';
+      if (!groups.has(tag)) groups.set(tag, []);
+      groups.get(tag).push({method: method.toUpperCase(), path, operation});
+    }
+  }
+  const fragment = document.createDocumentFragment(); let total = 0;
+  for (const [tag, operations] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
+    fragment.append(node('div', tag + ' (' + operations.length + ')', 'group-title'));
+    for (const {method, path, operation} of operations) {
+      total++;
+      const schema = resolveRef(operation.requestBody?.content?.['application/json']?.schema);
+      const example = schema && Object.keys(schema.properties || {}).length ? exampleFrom(schema) : undefined;
+      const guarded = Array.isArray(operation.security) && operation.security.length > 0;
+      const global = guarded && !path.includes('{instanceName}');
+      const name = path.split('/').filter(part => part && !part.startsWith('{')).pop() || path;
+      fragment.append(renderEndpoint({title: name, method, path, global, body: example,
+        about: guarded ? (global ? 'Rota sem instância no caminho: use a chave global.' : 'Autentique com o token da instância.') : 'Rota pública, sem autenticação.'}, instance));
+    }
+  }
+  target.replaceChildren(total ? fragment : node('p', 'Nenhum endpoint encontrado para "' + query + '".', 'catalog-note'));
+}
 
+/* ---------- Webhook & events ---------- */
 function validWebhookUrl(value) {
-  const url=new URL(value);
-  if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw Error('Use uma URL HTTP/HTTPS sem credenciais.');
+  const url = new URL(value);
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw Error('Use uma URL HTTP/HTTPS sem usuário e senha.');
   return url.href;
 }
-async function openWebhook(name) {
-  const current=generation; editingWebhook=name;
-  $('webhook-name').textContent=name;$('webhook-error').textContent='';
-  $('webhook-form').reset();$('webhook-dialog').showModal();
-  $('webhook-url').required=false;
-  const submit=$('webhook-form').querySelector('[type="submit"]');submit.disabled=true;
-  let loaded=false;
-  try {
-    const data=await request('/webhook/find/'+encodeURIComponent(name));
-    if(current!==generation||editingWebhook!==name||!$('webhook-dialog').open)return;
-    $('webhook-enabled').checked=Boolean(data?.enabled);
-    $('webhook-url').value=data?.url||'';
-    $('webhook-events').value=(data?.events||['MESSAGES_UPSERT','CONNECTION_UPDATE','SEND_MESSAGE']).join('\n');
-    $('webhook-by-events').checked=Boolean(data?.webhookByEvents??data?.byEvents);
-    $('webhook-base64').checked=Boolean(data?.webhookBase64??data?.base64);
-    $('webhook-headers').value=JSON.stringify(data?.headers||{},null,2);
-    $('webhook-url').required=$('webhook-enabled').checked;
-    loaded=true;
-  }catch(error){if(current===generation)$('webhook-error').textContent=error.message;}
-  finally{if(current===generation&&editingWebhook===name)submit.disabled=!loaded;}
-}
-$('webhook-enabled').onchange=()=>{$('webhook-url').required=$('webhook-enabled').checked;};
-$('webhook-form').onsubmit=event=>{
-  event.preventDefault();$('webhook-error').textContent='';
-  busy(event.submitter,async()=>{
-    const enabled=$('webhook-enabled').checked;
-    const value=$('webhook-url').value.trim();
-    const url=value?validWebhookUrl(value):'';
-    if(enabled&&!url)throw Error('Informe a URL do webhook.');
-    const events=[...new Set($('webhook-events').value.split(/[\n,]/).map(x=>x.trim()).filter(Boolean))];
-    let headers;
-    try{headers=JSON.parse($('webhook-headers').value||'{}');}catch{throw Error('Cabeçalhos precisam ser um JSON válido.');}
-    if(!headers||Array.isArray(headers)||typeof headers!=='object'||Object.values(headers).some(x=>typeof x!=='string'))throw Error('Use um objeto JSON com cabeçalhos de texto.');
-    await request('/webhook/set/'+encodeURIComponent(editingWebhook),'POST',{webhook:{enabled,url,events,headers,byEvents:$('webhook-by-events').checked,base64:$('webhook-base64').checked}});
-    $('webhook-dialog').close();notify('Webhook atualizado.');
-  },$('webhook-error'));
-};
-$('webhook-dialog').addEventListener('close',()=>{editingWebhook='';$('webhook-headers').value='';});
-
-async function loadUsers() {
-  $('team-error').textContent='';
-  const current=generation;
-  const data=await accountRequest('/users');
-  if(current!==generation||!currentUser)return;
-  const list=$('team-list');list.replaceChildren();
-  for(const user of data.users){
-    const card=node('article',undefined,'team-card'+(user.active?'':' inactive'));
-    const info=node('div');info.append(node('h3',user.name),node('p',user.email),node('small',({owner:'Administrador inicial',admin:'Administrador',member:'Membro'}[user.role]||user.role)+(user.active?'':' · Desativada')));card.append(info);
-    if(user.role!=='owner'&&user.id!==currentUser.id){
-      const actions=node('div',undefined,'team-actions');
-      const reset=action('Redefinir senha','settings','secondary');reset.onclick=()=>{resetUser=user;$('reset-password-name').textContent=user.name;$('reset-password-form').reset();$('reset-password-error').textContent='';$('reset-password-dialog').showModal();};
-      const toggle=action(user.active?'Desativar':'Reativar','refresh-cw','secondary');toggle.onclick=()=>{if(!confirm((user.active?'Desativar':'Reativar')+' a conta de '+user.name+'?'))return;busy(toggle,async()=>{await accountRequest('/users/'+encodeURIComponent(user.id),'PATCH',{active:!user.active});await loadUsers();notify('Conta atualizada.');});};
-      actions.append(reset,toggle);card.append(actions);
-    }
-    list.append(card);
+function renderEventChecks(container, selected) {
+  container.replaceChildren();
+  const known = new Set(WEBHOOK_EVENTS.map(([id]) => id));
+  const extra = selected.filter(id => !known.has(id)).map(id => [id, id, 'Evento configurado pela API']);
+  for (const [id, label, detail] of [...WEBHOOK_EVENTS, ...extra]) {
+    const option = node('label', undefined, 'check'); const input = node('input'); input.type = 'checkbox'; input.value = id; input.checked = selected.includes(id);
+    const text = node('span'); text.append(node('strong', label)); if (detail) text.append(node('small', detail));
+    option.title = id; option.append(input, text); container.append(option);
   }
 }
-$('new-user').onclick=()=>{$('user-form').reset();$('user-error').textContent='';$('user-dialog').showModal();$('user-name').focus();};
-$('user-form').onsubmit=event=>{
-  event.preventDefault();$('user-error').textContent='';
-  busy(event.submitter,async()=>{await accountRequest('/users','POST',{name:$('user-name').value.trim(),email:$('user-email').value.trim(),password:$('user-password').value,role:$('user-role').value});$('user-dialog').close();await loadUsers();notify('Conta criada. Compartilhe a senha inicial por um canal seguro.');},$('user-error'));
+const checkedEvents = container => [...container.querySelectorAll('input:checked')].map(input => input.value);
+
+/* ---------- Team ---------- */
+async function loadUsers() {
+  $('team-error').textContent = '';
+  const current = generation;
+  const list = $('team-list');
+  if (!list.children.length) list.replaceChildren(node('div', undefined, 'skeleton'), node('div', undefined, 'skeleton'));
+  const data = await accountRequest('/users');
+  if (current !== generation || !currentUser) return;
+  list.replaceChildren();
+  for (const user of data.users) {
+    const row = node('article', undefined, 'row' + (user.active ? '' : ' is-inactive'));
+    const main = node('div', undefined, 'row-main'); main.append(node('h3', user.name + (user.id === currentUser.id ? ' (você)' : '')), node('p', user.email));
+    const badge = node('span', (roleLabels[user.role] || user.role) + (user.active ? '' : ', desativada'), 'badge badge-plain');
+    const actions = node('div', undefined, 'row-actions');
+    if (user.role !== 'owner' && user.id !== currentUser.id) {
+      const reset = button('Redefinir senha', 'key-round');
+      reset.onclick = () => { resetUser = user; $('reset-password-name').textContent = user.name + ' · ' + user.email; $('reset-password-form').reset(); $('reset-password-error').textContent = ''; $('reset-password-dialog').showModal(); };
+      const toggle = button(user.active ? 'Desativar' : 'Reativar', user.active ? 'lock' : 'refresh-cw', user.active ? 'btn-danger-ghost' : 'btn-secondary');
+      toggle.onclick = async () => {
+        if (!await confirmAction({title: (user.active ? 'Desativar' : 'Reativar') + ' conta?', text: user.active ? user.name + ' perde o acesso ao painel e as sessões abertas são encerradas.' : user.name + ' volta a acessar o painel com a senha atual.', confirm: user.active ? 'Desativar conta' : 'Reativar conta', danger: user.active})) return;
+        busy(toggle, async () => { await accountRequest('/users/' + encodeURIComponent(user.id), 'PATCH', {active: !user.active}); await loadUsers(); notify(user.active ? 'Conta desativada.' : 'Conta reativada.'); });
+      };
+      actions.append(reset, toggle);
+    }
+    row.append(node('span', initials(user.name), 'avatar'), main, badge, actions); list.append(row);
+  }
+}
+$('new-user').onclick = () => { $('user-form').reset(); $('user-error').textContent = ''; $('user-dialog').showModal(); $('user-name').focus(); };
+$('user-form').onsubmit = event => {
+  event.preventDefault(); $('user-error').textContent = '';
+  busy(event.submitter, async () => { await accountRequest('/users', 'POST', {name: $('user-name').value.trim(), email: $('user-email').value.trim(), password: $('user-password').value, role: $('user-role').value}); $('user-dialog').close(); await loadUsers(); notify('Conta criada. Envie a senha inicial por um canal seguro.'); }, $('user-error'));
 };
-$('user-dialog').addEventListener('close',()=>{$('user-password').value='';});
-$('reset-password-form').onsubmit=event=>{
-  event.preventDefault();$('reset-password-error').textContent='';
-  busy(event.submitter,async()=>{await accountRequest('/users/'+encodeURIComponent(resetUser.id)+'/password','POST',{password:$('reset-password-value').value});$('reset-password-dialog').close();notify('Senha redefinida. As sessões anteriores foram encerradas.');},$('reset-password-error'));
+$('user-dialog').addEventListener('close', () => { $('user-password').value = ''; });
+$('reset-password-form').onsubmit = event => {
+  event.preventDefault(); $('reset-password-error').textContent = '';
+  busy(event.submitter, async () => { await accountRequest('/users/' + encodeURIComponent(resetUser.id) + '/password', 'POST', {password: $('reset-password-value').value}); $('reset-password-dialog').close(); notify('Senha redefinida. As sessões anteriores foram encerradas.'); }, $('reset-password-error'));
 };
-$('reset-password-dialog').addEventListener('close',()=>{$('reset-password-value').value='';resetUser=null;});
-$('password-form').onsubmit=event=>{
-  event.preventDefault();$('password-result').textContent='';
-  busy(event.submitter,async()=>{await accountRequest('/password','POST',{currentPassword:$('current-password').value,password:$('new-password').value});$('password-form').reset();$('password-result').textContent='Senha alterada. Suas outras sessões foram encerradas.';},$('password-result'));
+$('reset-password-dialog').addEventListener('close', () => { $('reset-password-value').value = ''; resetUser = null; });
+$('password-form').onsubmit = event => {
+  event.preventDefault(); $('password-result').textContent = '';
+  busy(event.submitter, async () => { await accountRequest('/password', 'POST', {currentPassword: $('current-password').value, password: $('new-password').value}); $('password-form').reset(); $('password-result').textContent = 'Senha alterada. Suas outras sessões foram encerradas.'; }, $('password-result'));
 };
+
+/* ---------- Wiring ---------- */
+$('new-instance').onclick = openCreate;
+$('refresh').onclick = () => busy($('refresh'), loadInstances);
+$('search').oninput = renderInstances;
+for (const item of document.querySelectorAll('[data-filter]')) item.onclick = () => {
+  stateFilter = item.dataset.filter;
+  for (const other of document.querySelectorAll('[data-filter]')) other.setAttribute('aria-pressed', String(other === item));
+  renderInstances();
+};
+for (const item of document.querySelectorAll('[data-view]')) item.onclick = () => { showView(item.dataset.view); window.scrollTo({top: 0}); };
+for (const item of document.querySelectorAll('[data-close]')) item.onclick = () => $(item.dataset.close).close();
+window.addEventListener('popstate', () => { if (currentUser) route(); });
+$('qr-dialog').addEventListener('close', () => { clearInterval(qrTimer); qrName = ''; $('qr-body').replaceChildren(); });
+$('qr-refresh').onclick = () => busy($('qr-refresh'), renderQr, $('qr-error'));
+$('create-form').onsubmit = event => {
+  event.preventDefault(); $('create-error').textContent = ''; const name = $('instance-name').value.trim();
+  if (!name) { $('create-error').textContent = 'Informe o nome da instância.'; return; }
+  busy(event.submitter, async () => {
+    const payload = {instanceName: name, integration: 'WHATSAPP-BAILEYS', qrcode: true};
+    const webhookUrl = $('create-webhook-url').value.trim();
+    if (webhookUrl) payload.webhook = {enabled: true, url: validWebhookUrl(webhookUrl), events: DEFAULT_EVENTS, byEvents: false, base64: false};
+    await request('/instance/create', 'POST', payload);
+    $('create-dialog').close(); $('instance-name').value = ''; $('create-webhook-url').value = ''; notify('Instância criada. Leia o QR code para continuar.');
+    await loadInstances(); openInstance(name); openQr(name);
+  }, $('create-error'));
+};
+
+hydrateIcons();
+setMessageKind('sendText');
 initializeAccount();
