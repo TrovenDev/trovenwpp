@@ -1,7 +1,8 @@
 // Original Troven account and same-origin console boundary. Public REST/MCP keep API-key authentication.
 import { timingSafeEqual } from 'node:crypto';
 import { json, Request, Response, Router } from 'express';
-import { AccountError, isAdmin, publicUser, SESSION_DAYS, TrovenAccounts } from '../../troven/accounts';
+import { AccountError, publicUser, SESSION_DAYS, TrovenAccounts } from '../../troven/accounts';
+import { can, hasFullAccess, PERMISSION_MODULES } from '../../troven/permissions';
 
 export function buildTrovenAccountsRouter({
   accounts,
@@ -64,7 +65,8 @@ export function buildTrovenAccountsRouter({
       return res.status(403).json({ message: 'Origem da solicitação inválida.' });
     next();
   });
-  router.use('/auth', json({ limit: '16kb' }));
+  // Profile photos travel inside the account JSON.
+  router.use('/auth', json({ limit: '96kb' }));
   router.get(
     '/auth/status',
     handle(async (_req, res) => res.json({ setupRequired: await accounts.setupRequired() })),
@@ -125,13 +127,25 @@ export function buildTrovenAccountsRouter({
       await setSession(req, res, updated);
     }),
   );
-  router.use('/auth/users', (_req, res, next) => {
-    if (!isAdmin(res.locals.trovenUser))
-      return res.status(403).json({ message: 'Somente administradores gerenciam contas.' });
-    next();
-  });
+  router.get('/auth/permission-modules', (_req, res) => res.json({ modules: PERMISSION_MODULES }));
+  const allow =
+    (...rules: [string, string][]) =>
+    (_req: Request, res: Response, next) => {
+      if (!rules.some(([module, action]) => can(res.locals.trovenUser, module, action)))
+        return res.status(403).json({ message: 'Você não tem permissão para esta operação.' });
+      next();
+    };
+  const manage = (_req: Request, res: Response, next) => {
+    try {
+      throttle('manage:' + res.locals.trovenUser.id, 60);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
   router.get(
     '/auth/users',
+    allow(['users', 'ver'], ['permissions', 'ver']),
     handle(async (_req, res) => {
       const users = await accounts.db.trovenUser.findMany({ orderBy: { createdAt: 'asc' } });
       res.json({ users: users.map(publicUser) });
@@ -139,41 +153,72 @@ export function buildTrovenAccountsRouter({
   );
   router.post(
     '/auth/users',
+    allow(['users', 'criar']),
+    manage,
     handle(async (req, res) => {
-      throttle('manage:' + res.locals.trovenUser.id, 30);
-      res.status(201).json({ user: publicUser(await accounts.create(req.body)) });
+      res.status(201).json({ user: publicUser(await accounts.create(res.locals.trovenUser, req.body)) });
     }),
   );
   router.patch(
     '/auth/users/:id',
+    allow(['users', 'editar']),
+    manage,
     handle(async (req, res) => {
-      await accounts.manage(res.locals.trovenUser, req.params.id, 'active', req.body?.active);
-      res.json({ ok: true });
+      if (typeof req.body?.active === 'boolean') {
+        await accounts.manage(res.locals.trovenUser, req.params.id, 'active', req.body.active);
+        return res.json({ ok: true });
+      }
+      res.json({ user: publicUser(await accounts.update(res.locals.trovenUser, req.params.id, req.body)) });
     }),
   );
   router.post(
     '/auth/users/:id/password',
+    allow(['users', 'editar']),
+    manage,
     handle(async (req, res) => {
-      throttle('manage:' + res.locals.trovenUser.id, 30);
       await accounts.manage(res.locals.trovenUser, req.params.id, 'password', req.body?.password);
       res.json({ ok: true });
     }),
   );
+  router.delete(
+    '/auth/users/:id',
+    allow(['users', 'excluir']),
+    manage,
+    handle(async (req, res) => {
+      await accounts.remove(res.locals.trovenUser, req.params.id);
+      res.json({ ok: true });
+    }),
+  );
+  router.put(
+    '/auth/users/:id/permissions',
+    allow(['permissions', 'editar']),
+    manage,
+    handle(async (req, res) => {
+      res.json({ user: publicUser(await accounts.setPermissions(res.locals.trovenUser, req.params.id, req.body)) });
+    }),
+  );
   // Narrow browser access to the operations exposed by this console; no global key is returned to JavaScript.
-  const allowed = [
-    ['GET', /^\/instance\/fetchInstances$/],
-    ['POST', /^\/instance\/create$/],
-    ['GET', /^\/instance\/(connect|connectionState)\/[^/]+$/],
-    ['DELETE', /^\/instance\/delete\/[^/]+$/],
-    [
-      'POST',
-      /^\/message\/(sendText|sendMedia|sendWhatsAppAudio|sendSticker|sendPtv|sendButtons|sendList|sendCarousel|sendPoll|sendLocation|sendContact|sendReaction)\/[^/]+$/,
-    ],
-    ['POST', /^\/instance\/restart\/[^/]+$/],
-    ['DELETE', /^\/instance\/logout\/[^/]+$/],
-    ['GET', /^\/(webhook|websocket|settings|proxy|chatwoot)\/find\/[^/]+$/],
-    ['POST', /^\/(webhook|websocket|settings|proxy|chatwoot)\/set\/[^/]+$/],
-  ] as const;
+  // Each operation also requires the matching user permission.
+  const messages =
+    /^\/message\/(sendText|sendMedia|sendWhatsAppAudio|sendSticker|sendPtv|sendButtons|sendList|sendCarousel|sendPoll|sendLocation|sendContact|sendReaction)\/[^/]+$/;
+  const allowed: [string, RegExp, string, string][] = [
+    ['GET', /^\/instance\/fetchInstances$/, 'instances', 'ver'],
+    ['GET', /^\/instance\/connectionState\/[^/]+$/, 'instances', 'ver'],
+    ['POST', /^\/instance\/create$/, 'instances', 'criar'],
+    ['GET', /^\/instance\/connect\/[^/]+$/, 'instances', 'conectar'],
+    ['POST', /^\/instance\/restart\/[^/]+$/, 'instances', 'conectar'],
+    ['DELETE', /^\/instance\/logout\/[^/]+$/, 'instances', 'conectar'],
+    ['DELETE', /^\/instance\/delete\/[^/]+$/, 'instances', 'excluir'],
+    ['POST', messages, 'messages', 'ver'],
+    ['GET', /^\/settings\/find\/[^/]+$/, 'behavior', 'ver'],
+    ['POST', /^\/settings\/set\/[^/]+$/, 'behavior', 'editar'],
+    ['GET', /^\/(webhook|websocket)\/find\/[^/]+$/, 'webhook', 'ver'],
+    ['POST', /^\/(webhook|websocket)\/set\/[^/]+$/, 'webhook', 'editar'],
+    ['GET', /^\/proxy\/find\/[^/]+$/, 'proxy', 'ver'],
+    ['POST', /^\/proxy\/set\/[^/]+$/, 'proxy', 'editar'],
+    ['GET', /^\/chatwoot\/find\/[^/]+$/, 'chatwoot', 'ver'],
+    ['POST', /^\/chatwoot\/set\/[^/]+$/, 'chatwoot', 'editar'],
+  ];
   // File uploads travel as base64 inside the JSON body, so only those routes accept a large payload.
   const mediaBody = json({ limit: '24mb' });
   const smallBody = json({ limit: '1mb' });
@@ -186,19 +231,27 @@ export function buildTrovenAccountsRouter({
         next,
       ),
     (req, res, next) => {
-      if (!allowed.some(([method, pattern]) => method === req.method && pattern.test(req.path)))
-        return res.status(404).json({ message: 'Operação indisponível no painel.' });
+      const rule = allowed.find(([method, pattern]) => method === req.method && pattern.test(req.path));
+      if (!rule) return res.status(404).json({ message: 'Operação indisponível no painel.' });
+      const user = res.locals.trovenUser;
+      if (!can(user, rule[2], rule[3]))
+        return res.status(403).json({ message: 'Você não tem permissão para esta operação.' });
       req.headers.apikey = apiKey;
-      // Proxy and Chatwoot settings hold third-party credentials: administrators only.
-      const admin = isAdmin(res.locals.trovenUser);
-      if (!admin && /^\/(proxy|chatwoot)\//.test(req.path))
-        return res.status(403).json({ message: 'Somente administradores acessam esta configuração.' });
-      // The instance list embeds integration credentials; members receive it without them.
-      if (!admin && req.path === '/instance/fetchInstances') {
+      const full = hasFullAccess(user);
+      // Creation accepts many settings at once: limited users may only send what they are allowed to configure.
+      if (!full && req.path === '/instance/create') {
+        const { instanceName, integration, qrcode, webhook } = req.body || {};
+        req.body = { instanceName, integration, qrcode, ...(can(user, 'webhook', 'editar') && { webhook }) };
+      }
+      // Instance responses embed the token and integration credentials; strip what the user may not see.
+      if (!full && /^\/instance\/(fetchInstances|create)$/.test(req.path)) {
+        const hidden: Record<string, undefined> = { Rabbitmq: undefined, Sqs: undefined, Nats: undefined };
+        if (!can(user, 'instances', 'ver_token')) Object.assign(hidden, { token: undefined, hash: undefined });
+        if (!can(user, 'proxy')) hidden.Proxy = undefined;
+        if (!can(user, 'chatwoot')) hidden.Chatwoot = undefined;
+        const strip = (row: any) => (row && typeof row === 'object' ? { ...row, ...hidden } : row);
         const send = res.json.bind(res);
-        const hidden = { token: undefined, Proxy: undefined, Chatwoot: undefined, Rabbitmq: undefined, Sqs: undefined, Nats: undefined };
-        res.json = (body: any) =>
-          send(Array.isArray(body) ? body.map((row) => (row && typeof row === 'object' ? { ...row, ...hidden } : row)) : body);
+        res.json = (body: any) => send(Array.isArray(body) ? body.map(strip) : strip(body));
       }
       next();
     },

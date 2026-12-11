@@ -483,6 +483,72 @@ dialog[open] { animation: rise .18s ease-out; }
   .dialog-head, .dialog-body, .dialog-foot { padding-left: var(--s4); padding-right: var(--s4); }
   .toast { left: var(--s4); right: var(--s4); bottom: var(--s4); max-width: none; }
 }
+
+/* ---------- Users and permissions ---------- */
+.avatar { background-size: cover; background-position: center; }
+.avatar.has-photo { color: transparent; }
+.avatar-lg { width: 56px; height: 56px; border-radius: 14px; font-size: var(--fs-lg); }
+.avatar-xl { width: 96px; height: 96px; border-radius: 50%; font-size: var(--fs-xl); }
+.row-select { grid-template-columns: 24px auto minmax(0, 1fr) auto auto auto; }
+.row-select > input[type="checkbox"] { margin: 0; }
+.cell-date { font-size: var(--fs-sm); }
+.badge-off { background: var(--danger-50); color: var(--danger); border-color: #f0c9ce; }
+.pager { display: flex; align-items: center; justify-content: center; gap: var(--s4); padding: var(--s4); border-top: 1px solid var(--linha); font-size: var(--fs-sm); }
+.photo-picker { display: flex; align-items: center; gap: var(--s5); margin-bottom: var(--s5); }
+.photo-picker .hint { display: block; margin-top: var(--s2); max-width: 36ch; }
+.row-actions-wrap { flex-wrap: wrap; gap: var(--s2); }
+.tips h2 { font-size: var(--fs-md); margin-bottom: var(--s3); }
+.tips ul { margin: 0; padding-left: var(--s4); display: grid; gap: var(--s3); color: var(--muted); font-size: var(--fs-sm); }
+.person { display: flex; align-items: center; gap: var(--s4); }
+.person > div { display: grid; min-width: 0; }
+.person .muted { overflow: hidden; text-overflow: ellipsis; }
+.perm-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s4) var(--s5); border-bottom: 1px solid var(--linha); flex-wrap: wrap; }
+.perm-total { display: inline-flex; align-items: center; gap: var(--s3); font-weight: 600; font-size: var(--fs-sm); cursor: pointer; }
+.perm-full { display: grid; justify-items: center; gap: var(--s2); text-align: center; padding: var(--s7) var(--s5); }
+.perm-full .icon { width: 32px; height: 32px; color: var(--cobalto); }
+.perm-full p { max-width: 46ch; }
+.perm-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+.perm-categories { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s3); border-right: 1px solid var(--linha); }
+.perm-category { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s2) var(--s3); min-height: 40px; background: none; border: 0; border-radius: var(--r-ctl); color: var(--texto); font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.perm-category:hover { background: var(--papel); }
+.perm-category[aria-selected="true"] { background: var(--cobalto-50); color: var(--cobalto); font-weight: 600; }
+.perm-category .count { font-size: var(--fs-xs); font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--linha); color: var(--muted); }
+.perm-category .count.has-active { background: var(--cobalto); color: #fff; }
+.perm-modules { padding: var(--s4) var(--s5); min-width: 0; }
+.perm-presets { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s3); font-size: var(--fs-sm); }
+.perm-presets .row-actions { flex-wrap: wrap; }
+.perm-list { border: 1px solid var(--linha); border-radius: var(--r-ctl); overflow: hidden; }
+.perm-row { display: grid; grid-template-columns: minmax(150px, 34%) minmax(0, 1fr) auto; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-top: 1px solid var(--linha); }
+.perm-row:first-child { border-top: 0; }
+.perm-info { display: grid; min-width: 0; }
+.perm-info strong { font-size: var(--fs-sm); }
+.perm-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--muted); }
+.perm-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #cfcac0; }
+.perm-status.is-full::before { background: #1f8f4a; }
+.perm-status.is-read::before { background: #e0932b; }
+.perm-status.is-partial::before { background: var(--cobalto); }
+.perm-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.chip { height: 30px; padding: 0 var(--s3); border: 1px solid var(--linha-forte); border-radius: 99px; background: var(--surface); color: var(--muted); font-size: var(--fs-xs); font-weight: 500; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
+.chip:hover:not(:disabled) { border-color: var(--cobalto); color: var(--cobalto); }
+.chip[aria-pressed="true"] { background: var(--cobalto); border-color: var(--cobalto); color: #fff; font-weight: 600; }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
+.link-quiet { background: none; border: 0; padding: 0; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
+.link-quiet:hover:not(:disabled) { color: var(--cobalto); }
+.link-quiet:disabled { opacity: .4; cursor: not-allowed; }
+.bulkbar { position: fixed; left: 50%; bottom: var(--s5); transform: translateX(-50%); z-index: 8; display: flex; align-items: center; gap: var(--s4); padding: var(--s2) var(--s2) var(--s2) var(--s5); background: var(--surface); border: 1px solid var(--linha-forte); border-radius: var(--r-card); box-shadow: 0 12px 32px rgba(15, 16, 32, .18); font-size: var(--fs-sm); animation: rise .18s ease-out; }
+.bulkbar[hidden] { display: none; }
+@media (max-width: 760px) {
+  .row-select { grid-template-columns: 24px auto minmax(0, 1fr) auto; }
+  .row-select .cell-date { display: none; }
+  .row-select .row-actions { grid-column: auto; }
+  .perm-layout { grid-template-columns: 1fr; }
+  .perm-categories { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--linha); }
+  .perm-category { flex: none; }
+  .perm-row { grid-template-columns: 1fr; }
+  .photo-picker { flex-direction: column; align-items: flex-start; }
+  .bulkbar { left: var(--s4); right: var(--s4); transform: none; flex-wrap: wrap; padding-left: var(--s4); }
+}
+
 /* ---------- Motion ----------
    CSS animations replay whenever a [hidden] element is shown again, so page and tab
    transitions need no JavaScript. Fill mode "backwards" leaves no transform behind. */

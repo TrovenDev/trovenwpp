@@ -20,14 +20,21 @@ export function accountTestDb() {
       create: async ({ data }) => {
         if ([...users.values()].some((u) => u.email === data.email))
           throw Object.assign(Error('duplicate'), { code: 'P2002' });
-        const user = { id: String(++sequence), active: true, ...data };
+        const user = { id: String(++sequence), active: true, permissions: null, photo: null, createdAt: new Date(), ...data };
         users.set(user.id, user);
         return user;
       },
       update: async ({ where, data }) => {
+        if (data.email && [...users.values()].some((u) => u.email === data.email && u.id !== where.id))
+          throw Object.assign(Error('duplicate'), { code: 'P2002' });
         const user = { ...users.get(where.id), ...data };
         users.set(user.id, user);
         return user;
+      },
+      delete: async ({ where }) => {
+        for (const [id, s] of sessions) if (s.userId === where.id) sessions.delete(id);
+        users.delete(where.id);
+        return {};
       },
     },
     trovenSession: {

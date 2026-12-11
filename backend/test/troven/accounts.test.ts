@@ -103,6 +103,11 @@ test('persistent team sessions, first-admin setup, CSRF, permissions and revocat
   assert.equal(login.status, 200);
   assert.equal((await call('/auth/users', 'GET', undefined, memberCookie)).status, 403);
   assert.equal((await call('/auth/users', 'POST', payload, memberCookie)).status, 403);
+  // Accounts start with no permission at all.
+  assert.equal((await call('/api/instance/fetchInstances', 'GET', undefined, memberCookie)).status, 403);
+  assert.equal((await call('/api/message/sendText/Shared', 'POST', {}, memberCookie)).status, 403);
+  // Accounts created before permissions existed (NULL) keep the access members always had.
+  users.get(created.data.user.id).permissions = null;
   const memberInstances = await call('/api/instance/fetchInstances', 'GET', undefined, memberCookie);
   assert.equal(memberInstances.status, 200);
   assert.equal(memberInstances.data[0].name, 'Shared');
@@ -157,4 +162,111 @@ test('persistent team sessions, first-admin setup, CSRF, permissions and revocat
     const result = await call('/auth/login', 'POST', { email: 'missing@example.com', password: 'no' });
     assert.equal(result.status, i < 10 ? 401 : 429);
   }
+});
+
+test('per-user permissions: module actions, escalation limits and protected accounts', async (t) => {
+  const { db, users } = accountTestDb();
+  const rest = express.Router();
+  rest.get('/instance/fetchInstances', (_req, res) => res.json([{ name: 'Shared', token: 'instance-token' }]));
+  rest.post('/instance/create', (req, res) => res.json({ sent: req.body, hash: 'instance-token' }));
+  rest.get('/proxy/find/:name', (_req, res) => res.json({ enabled: false }));
+  const app = express();
+  app.use(
+    '/console',
+    buildTrovenAccountsRouter({
+      accounts: new TrovenAccounts(db),
+      apiKey: 'ci-global-key',
+      serverUrl: 'https://wpp.example',
+      businessRouter: rest,
+    }),
+  );
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + (server.address() as any).port + '/console';
+  async function call(path: string, method = 'GET', body?: any, cookie = '') {
+    const response = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'x-troven-request': '1', Origin: 'https://wpp.example', ...(cookie ? { Cookie: cookie } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: response.status, data: (await response.json()) as any, cookie: response.headers.get('set-cookie') || '' };
+  }
+  const password = 'troven-test-password-only';
+  const owner = await call('/auth/setup', 'POST', { name: 'Owner', email: 'owner@example.com', password, apiKey: 'ci-global-key' });
+  const ownerCookie = owner.cookie.split(';')[0];
+  async function account(name: string) {
+    const made = await call('/auth/users', 'POST', { name, email: name + '@example.com', password }, ownerCookie);
+    assert.equal(made.status, 201);
+    assert.equal(made.data.user.full, false);
+    assert.deepEqual(made.data.user.permissions, {});
+    const login = await call('/auth/login', 'POST', { email: name + '@example.com', password });
+    return { id: made.data.user.id as string, cookie: login.cookie.split(';')[0] };
+  }
+  const ana = await account('ana');
+  const bia = await account('bia');
+  const carl = await account('carl');
+  const grant = (who: { id: string }, permissions: any, full = false, cookie = ownerCookie) =>
+    call('/auth/users/' + who.id + '/permissions', 'PUT', { full, permissions }, cookie);
+
+  assert.equal((await call('/auth/users', 'GET', undefined, ana.cookie)).status, 403);
+  assert.equal((await call('/auth/permission-modules', 'GET', undefined, ana.cookie)).data.modules.length, 9);
+  // An action without "ver" is dropped.
+  assert.deepEqual((await grant(bia, { instances: ['criar'] })).data.user.permissions, {});
+  assert.equal(
+    (await grant(ana, { users: ['ver', 'criar', 'editar', 'excluir'], permissions: ['ver', 'editar'], instances: ['ver', 'criar', 'ver_token'], bogus: ['ver'] })).status,
+    200,
+  );
+  assert.deepEqual(Object.keys(users.get(ana.id) && JSON.parse(users.get(ana.id).permissions)).sort(), ['instances', 'permissions', 'users']);
+  assert.equal((await call('/auth/users', 'GET', undefined, ana.cookie)).status, 200);
+
+  // Instance tokens and creation payloads follow the instance permissions.
+  const anaCreate = await call('/api/instance/create', 'POST', { instanceName: 'x', proxyHost: 'evil', token: 'chosen' }, ana.cookie);
+  assert.equal(anaCreate.data.hash, 'instance-token');
+  assert.deepEqual(anaCreate.data.sent, { instanceName: 'x' });
+  assert.equal((await grant(bia, { instances: ['ver', 'criar'] })).status, 200);
+  const biaCreate = await call('/api/instance/create', 'POST', { instanceName: 'y' }, bia.cookie);
+  assert.equal(biaCreate.data.hash, undefined, 'No token without the token permission');
+  assert.equal((await call('/api/instance/fetchInstances', 'GET', undefined, bia.cookie)).data[0].token, undefined);
+  assert.equal((await call('/api/instance/fetchInstances', 'GET', undefined, ana.cookie)).data[0].token, 'instance-token');
+  assert.equal((await call('/api/instance/delete/Shared', 'DELETE', undefined, bia.cookie)).status, 403);
+  assert.equal((await call('/api/message/sendText/Shared', 'POST', {}, bia.cookie)).status, 403);
+  assert.equal((await call('/api/webhook/set/Shared', 'POST', {}, bia.cookie)).status, 403);
+
+  // Nobody hands out access they do not have, nor reaches the owner or full-access accounts.
+  assert.equal((await grant(bia, { messages: ['ver'] }, false, ana.cookie)).status, 403, 'ana has no messages permission');
+  assert.equal((await grant(bia, { instances: ['ver', 'ver_token'] }, false, ana.cookie)).status, 200);
+  assert.equal((await grant(bia, {}, true, ana.cookie)).status, 403, 'only full access grants full access');
+  assert.equal((await grant(ana, {}, false, ana.cookie)).status, 403, 'no editing own permissions');
+  assert.equal((await grant(owner.data.user, {}, false, ana.cookie)).status, 403);
+  assert.equal((await call('/auth/users', 'POST', { name: 'Z', email: 'z@example.com', password, role: 'admin' }, ana.cookie)).status, 403);
+  assert.equal((await call('/auth/users/' + owner.data.user.id, 'PATCH', { name: 'Hacked', email: 'owner@example.com' }, ana.cookie)).status, 403);
+  assert.equal((await call('/auth/users/' + owner.data.user.id + '/password', 'POST', { password: 'another-long-password-1' }, ana.cookie)).status, 403);
+  assert.equal((await call('/auth/users/' + owner.data.user.id, 'DELETE', undefined, ana.cookie)).status, 403);
+  assert.equal((await call('/auth/users/' + ana.id, 'DELETE', undefined, ana.cookie)).status, 403, 'no deleting yourself');
+
+  // Full access is a normal account that only other full-access accounts can touch.
+  assert.equal((await grant(carl, {}, true)).data.user.role, 'admin');
+  assert.equal((await call('/api/proxy/find/Shared', 'GET', undefined, carl.cookie)).status, 200);
+  assert.equal((await call('/auth/users/' + carl.id + '/password', 'POST', { password: 'another-long-password-1' }, ana.cookie)).status, 403);
+  assert.equal((await call('/auth/users/' + carl.id, 'DELETE', undefined, ana.cookie)).status, 403);
+  assert.equal((await grant(carl, { messages: ['ver'] }, false, ana.cookie)).status, 403);
+
+  // Profile edits: valid photo, invalid photo, duplicate e-mail.
+  const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  const edited = await call('/auth/users/' + bia.id, 'PATCH', { name: 'Bia Souza', email: 'bia@example.com', photo }, ana.cookie);
+  assert.equal(edited.status, 200);
+  assert.equal(edited.data.user.photo, photo);
+  assert.equal((await call('/auth/users/' + bia.id, 'PATCH', { name: 'Bia', email: 'bia@example.com', photo: 'javascript:alert(1)' }, ana.cookie)).status, 400);
+  assert.equal((await call('/auth/users/' + bia.id, 'PATCH', { name: 'Bia', email: 'ana@example.com' }, ana.cookie)).status, 409);
+
+  // Deleting removes the account and its sessions.
+  assert.equal((await call('/auth/users/' + bia.id, 'DELETE', undefined, ana.cookie)).status, 200);
+  assert.equal((await call('/auth/me', 'GET', undefined, bia.cookie)).status, 401);
+  assert.equal((await call('/auth/users/' + carl.id, 'DELETE', undefined, ownerCookie)).status, 200);
+  assert.equal(users.size, 2);
+  // Permission changes apply on the next request, without a new login.
+  assert.equal((await grant(ana, { users: ['ver'] })).status, 200);
+  assert.equal((await call('/api/instance/fetchInstances', 'GET', undefined, ana.cookie)).status, 403);
+  assert.equal((await call('/auth/users/' + ana.id, 'PATCH', { name: 'Ana', email: 'ana@example.com' }, ana.cookie)).status, 403);
 });

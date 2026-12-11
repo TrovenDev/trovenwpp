@@ -2,6 +2,8 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 
+import { can, hasFullAccess, permissionsOf, sanitizePermissions } from './permissions';
+
 export const SESSION_DAYS = 30;
 export const publicUser = (user: any) => ({
   id: user.id,
@@ -9,9 +11,12 @@ export const publicUser = (user: any) => ({
   email: user.email,
   role: user.role,
   active: user.active,
+  full: hasFullAccess(user),
+  permissions: permissionsOf(user),
+  photo: user.photo || '',
+  createdAt: user.createdAt,
 });
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex');
-export const isAdmin = (user: any) => user?.role === 'owner' || user?.role === 'admin';
 
 export class AccountError extends Error {
   constructor(
@@ -44,14 +49,36 @@ export async function verifyPassword(password: unknown, encoded: string) {
   if (version !== 'scrypt-v1' || !/^[a-f0-9]{48}$/.test(salt) || !/^[a-f0-9]{128}$/.test(hash)) return false;
   return timingSafeEqual(await derive(password, salt), Buffer.from(hash, 'hex'));
 }
-export function accountInput(input: any) {
+export function profileInput(input: any) {
   const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
   const name = typeof input?.name === 'string' ? input.name.trim() : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
     throw new AccountError(400, 'Informe um e-mail válido.');
   if (!name || name.length > 100) throw new AccountError(400, 'Informe um nome com até 100 caracteres.');
+  return { email, name };
+}
+// Photos are small data URLs resized by the panel before upload.
+export function photoInput(value: unknown) {
+  if (value === undefined || value === null || value === '') return null;
+  if (
+    typeof value !== 'string' ||
+    value.length > 60000 ||
+    !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)
+  )
+    throw new AccountError(400, 'Use uma foto PNG, JPG ou WebP de tamanho pequeno.');
+  return value;
+}
+export function accountInput(input: any) {
+  const profile = profileInput(input);
   validatePassword(input.password);
-  return { email, name, password: input.password as string };
+  return { ...profile, password: input.password as string };
+}
+// The first administrator is only changed by themselves; full-access accounts only by other full-access accounts.
+function protect(actor: any, target: any) {
+  if (target.role === 'owner' && actor.id !== target.id)
+    throw new AccountError(403, 'O administrador inicial só pode ser alterado por ele mesmo.');
+  if (hasFullAccess(target) && !hasFullAccess(actor))
+    throw new AccountError(403, 'Somente quem tem permissão total altera esta conta.');
 }
 
 export class TrovenAccounts {
@@ -123,18 +150,66 @@ export class TrovenAccounts {
   async logout(token: string) {
     await this.db.trovenSession.deleteMany({ where: { id: digest(token || '') } });
   }
-  async create(input: any) {
+  async create(actor: any, input: any) {
     const data = accountInput(input);
-    if (!['admin', 'member'].includes(input.role)) throw new AccountError(400, 'Escolha administrador ou membro.');
+    const photo = photoInput(input.photo);
+    const role = input.role === undefined ? 'member' : input.role;
+    if (!['admin', 'member'].includes(role)) throw new AccountError(400, 'Perfil de conta inválido.');
+    if (role === 'admin' && !hasFullAccess(actor))
+      throw new AccountError(403, 'Somente quem tem permissão total cria outra conta com permissão total.');
     const passwordHash = await this.limited(() => hashPassword(data.password));
     try {
       return await this.db.trovenUser.create({
-        data: { name: data.name, email: data.email, passwordHash, role: input.role },
+        // New accounts start without any permission.
+        data: { name: data.name, email: data.email, passwordHash, role, photo, permissions: '{}' },
       });
     } catch (error) {
       if (error.code === 'P2002') throw new AccountError(409, 'Já existe uma conta com esse e-mail.');
       throw error;
     }
+  }
+  async find(id: string) {
+    const user = await this.db.trovenUser.findUnique({ where: { id } });
+    if (!user) throw new AccountError(404, 'Conta não encontrada.');
+    return user;
+  }
+  async update(actor: any, id: string, input: any) {
+    const target = await this.find(id);
+    protect(actor, target);
+    const data = { ...profileInput(input), photo: photoInput(input.photo) };
+    try {
+      return await this.db.trovenUser.update({ where: { id }, data });
+    } catch (error) {
+      if (error.code === 'P2002') throw new AccountError(409, 'Já existe uma conta com esse e-mail.');
+      throw error;
+    }
+  }
+  async remove(actor: any, id: string) {
+    const target = await this.find(id);
+    if (target.role === 'owner' || id === actor.id)
+      throw new AccountError(403, 'Não é possível excluir o administrador inicial nem a própria conta.');
+    protect(actor, target);
+    await this.db.trovenUser.delete({ where: { id } });
+  }
+  async setPermissions(actor: any, id: string, input: any) {
+    const target = await this.find(id);
+    if (target.role === 'owner' || id === actor.id)
+      throw new AccountError(403, 'Não é possível alterar as próprias permissões nem as do administrador inicial.');
+    protect(actor, target);
+    if (typeof input?.full !== 'boolean') throw new AccountError(400, 'Permissões inválidas.');
+    const permissions = sanitizePermissions(input.permissions);
+    if (!hasFullAccess(actor)) {
+      // Nobody hands out access they do not have themselves.
+      const current = permissionsOf(target);
+      const exceeds = Object.entries(permissions).some(([module, actions]) =>
+        actions.some((action) => !current[module]?.includes(action) && !can(actor, module, action)),
+      );
+      if (input.full || exceeds) throw new AccountError(403, 'Você só pode conceder permissões que você mesmo tem.');
+    }
+    return this.db.trovenUser.update({
+      where: { id },
+      data: { role: input.full ? 'admin' : 'member', permissions: JSON.stringify(permissions) },
+    });
   }
   async changePassword(user: any, current: unknown, password: unknown) {
     validatePassword(password);
@@ -149,10 +224,10 @@ export class TrovenAccounts {
     return this.db.trovenUser.findUnique({ where: { id: user.id } });
   }
   async manage(actor: any, id: string, action: 'active' | 'password', value: unknown) {
-    const target = await this.db.trovenUser.findUnique({ where: { id } });
-    if (!target) throw new AccountError(404, 'Conta não encontrada.');
+    const target = await this.find(id);
     if (target.role === 'owner' || id === actor.id)
       throw new AccountError(403, 'Use a alteração da própria senha. O administrador inicial não pode ser desativado.');
+    protect(actor, target);
     let data: any;
     if (action === 'password') {
       validatePassword(value);

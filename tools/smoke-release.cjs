@@ -67,8 +67,13 @@ async function call(path, method = 'GET', body, authenticated = true) {
   assert.equal(memberLogin.status,200);
   const memberCookie=memberLogin.cookie.split(';')[0];
   assert.equal((await account('/users','GET',undefined,memberCookie)).status,403);
-  const consoleApi=await fetch(base+'/console/api/instance/fetchInstances',{headers:{Cookie:memberCookie,'x-troven-request':'1'}});
+  const memberHeaders={Cookie:memberCookie,'x-troven-request':'1'};
+  assert.equal((await fetch(base+'/console/api/instance/fetchInstances',{headers:memberHeaders})).status,403,'new accounts start without permissions');
+  const granted=await account('/users/'+member.data.user.id+'/permissions','PUT',{full:false,permissions:{instances:['ver']}},cookie);
+  assert.equal(granted.status,200,JSON.stringify(granted.data));
+  const consoleApi=await fetch(base+'/console/api/instance/fetchInstances',{headers:memberHeaders});
   assert.equal(consoleApi.status,200);
+  assert.equal((await fetch(base+'/console/api/instance/delete/x',{method:'DELETE',headers:memberHeaders})).status,403);
   assert.equal((await fetch(base+'/instance/fetchInstances',{headers:{Cookie:memberCookie}})).status,401);
   assert.equal((await account('/users/'+member.data.user.id,'PATCH',{active:false},cookie)).status,200);
   assert.equal((await account('/me','GET',undefined,memberCookie)).status,401);

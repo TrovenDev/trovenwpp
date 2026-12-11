@@ -778,6 +778,8 @@ model TrovenUser {
   passwordHash String          @db.VarChar(512)
   role         String          @default("member") @db.VarChar(16)
   active       Boolean         @default(true)
+  permissions  String?         @db.Text
+  photo        String?         @db.Text
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
   sessions     TrovenSession[]

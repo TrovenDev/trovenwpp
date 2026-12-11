@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/manager/assets/app.css">
   <script defer src="/manager/assets/send.js"></script>
   <script defer src="/manager/assets/app.js"></script>
+  <script defer src="/manager/assets/team.js"></script>
 </head>
 <body>
 
@@ -70,7 +71,8 @@
     <nav class="nav" aria-label="Navegação principal">
       <button type="button" data-view="instances"><i data-icon="layout-dashboard"></i><span>Instâncias</span></button>
       <button type="button" data-view="api"><i data-icon="code"></i><span>API e integrações</span></button>
-      <button type="button" data-view="team" id="team-nav" hidden><i data-icon="users"></i><span>Equipe</span></button>
+      <button type="button" data-view="users" id="users-nav" hidden><i data-icon="users"></i><span>Usuários</span></button>
+      <button type="button" data-view="permissions" id="permissions-nav" hidden><i data-icon="shield-check"></i><span>Permissões</span></button>
       <button type="button" data-view="settings"><i data-icon="settings"></i><span>Configurações</span></button>
     </nav>
     <div class="sidebar-user">
@@ -124,8 +126,8 @@
         <button type="button" role="tab" data-tab="behavior">Comportamento</button>
         <button type="button" role="tab" data-tab="webhook">Webhook</button>
         <button type="button" role="tab" data-tab="websocket">WebSocket</button>
-        <button type="button" role="tab" data-tab="proxy" data-admin>Proxy</button>
-        <button type="button" role="tab" data-tab="chatwoot" data-admin>Chatwoot</button>
+        <button type="button" role="tab" data-tab="proxy">Proxy</button>
+        <button type="button" role="tab" data-tab="chatwoot">Chatwoot</button>
       </div>
 
       <div data-panel="overview" role="tabpanel">
@@ -296,17 +298,108 @@
       </div>
     </section>
 
-    <!-- Equipe -->
-    <section id="team" class="view" aria-labelledby="team-title" hidden>
+    <!-- Usuários -->
+    <section id="users" class="view" aria-labelledby="users-title" hidden>
       <header class="page-head">
         <div>
-          <h1 id="team-title">Equipe</h1>
-          <p class="muted">Todos acessam as mesmas instâncias. Só administradores gerenciam contas, tokens, proxy e Chatwoot.</p>
+          <h1 id="users-title">Usuários</h1>
+          <p id="users-summary" class="muted">Pessoas com acesso a este painel.</p>
         </div>
-        <button id="new-user" type="button" class="btn btn-primary"><i data-icon="plus"></i>Criar conta</button>
+        <button id="new-user" type="button" class="btn btn-primary"><i data-icon="plus"></i>Adicionar</button>
       </header>
-      <div id="team-list" class="list" aria-live="polite"></div>
-      <p id="team-error" class="form-error" role="alert"></p>
+      <div class="toolbar"><div class="search"><i data-icon="search"></i><input id="users-search" type="search" aria-label="Buscar usuário" placeholder="Buscar por nome ou e-mail"></div></div>
+      <div id="users-list" class="list" aria-live="polite"></div>
+      <p id="users-error" class="form-error" role="alert"></p>
+    </section>
+
+    <!-- Usuário (cadastro e edição) -->
+    <section id="user" class="view" aria-labelledby="user-title" hidden>
+      <button type="button" class="back" id="user-back"><i data-icon="chevron-down"></i>Usuários</button>
+      <header class="page-head">
+        <div>
+          <h1 id="user-title">Novo usuário</h1>
+          <p class="muted">Dados de acesso e perfil. O que a pessoa pode fazer é definido em Permissões.</p>
+        </div>
+        <div class="head-actions">
+          <button id="user-delete" type="button" class="btn btn-danger-ghost" hidden><i data-icon="trash-2"></i>Excluir</button>
+          <button id="user-save" form="user-form" type="submit" class="btn btn-primary"><i data-icon="check"></i><span id="user-save-label">Salvar usuário</span></button>
+        </div>
+      </header>
+      <div class="split">
+        <div>
+          <form id="user-form" class="card card-pad" novalidate>
+            <div class="photo-picker">
+              <span id="user-photo-preview" class="avatar avatar-xl" aria-hidden="true"></span>
+              <div>
+                <div class="row-actions">
+                  <button id="user-photo-pick" type="button" class="btn btn-secondary btn-sm"><i data-icon="camera"></i>Escolher foto</button>
+                  <button id="user-photo-remove" type="button" class="btn btn-ghost btn-sm" hidden>Remover</button>
+                </div>
+                <small class="hint">Opcional. A imagem é recortada em quadrado e reduzida automaticamente.</small>
+              </div>
+              <input id="user-photo-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            </div>
+            <div class="field"><label for="user-name">Nome completo</label><input id="user-name" maxlength="100" autocomplete="off" placeholder="Nome e sobrenome"></div>
+            <div class="field"><label for="user-email">E-mail de acesso</label><input id="user-email" type="email" maxlength="254" autocomplete="off" placeholder="pessoa@empresa.com"></div>
+            <div id="user-password-fields" class="grid-2">
+              <div class="field"><label for="user-password">Senha de acesso</label><input id="user-password" type="password" maxlength="128" autocomplete="new-password"><small class="hint">Entre 12 e 128 caracteres.</small></div>
+              <div class="field"><label for="user-password-confirm">Confirmar senha</label><input id="user-password-confirm" type="password" maxlength="128" autocomplete="new-password"></div>
+            </div>
+            <p id="user-error" class="form-error" role="alert"></p>
+          </form>
+          <div id="user-account-card" class="card card-pad" hidden>
+            <div class="card-head"><h2>Conta</h2><p id="user-account-state" class="muted"></p></div>
+            <div class="row-actions row-actions-wrap">
+              <button id="user-permissions-link" type="button" class="btn btn-secondary"><i data-icon="shield-check"></i>Definir permissões</button>
+              <button id="user-reset-password" type="button" class="btn btn-secondary"><i data-icon="key-round"></i>Redefinir senha</button>
+              <button id="user-toggle-active" type="button" class="btn btn-secondary"><i data-icon="lock"></i><span>Desativar conta</span></button>
+            </div>
+          </div>
+        </div>
+        <aside class="card card-pad tips">
+          <h2>Dicas</h2>
+          <ul>
+            <li>Quem acaba de ser cadastrado não acessa nada até receber permissões.</li>
+            <li>Envie a senha por um canal seguro. A pessoa pode trocá-la em Configurações.</li>
+            <li>Desativar a conta encerra as sessões abertas e mantém o cadastro.</li>
+            <li>O e-mail precisa ser único neste painel.</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Permissões -->
+    <section id="permissions" class="view" aria-labelledby="permissions-title" hidden>
+      <header class="page-head">
+        <div>
+          <h1 id="permissions-title">Permissões</h1>
+          <p class="muted">Escolha, para cada pessoa, o que ela pode ver e fazer. As mudanças valem na hora.</p>
+        </div>
+      </header>
+      <div class="toolbar"><div class="search"><i data-icon="search"></i><input id="permissions-search" type="search" aria-label="Buscar usuário" placeholder="Buscar por nome ou e-mail"></div></div>
+      <div id="permissions-list" class="list" aria-live="polite"></div>
+      <p id="permissions-error" class="form-error" role="alert"></p>
+    </section>
+
+    <!-- Permissões de um usuário -->
+    <section id="permission" class="view" aria-labelledby="permission-title" hidden>
+      <button type="button" class="back" id="permission-back"><i data-icon="chevron-down"></i>Permissões</button>
+      <header class="page-head">
+        <div>
+          <h1 id="permission-title">Configurar permissões</h1>
+          <p class="muted">Defina os níveis de acesso de <strong id="permission-who"></strong> por módulo.</p>
+        </div>
+        <div class="head-actions">
+          <button id="permission-save" type="button" class="btn btn-primary"><i data-icon="check"></i>Salvar alterações</button>
+        </div>
+      </header>
+      <p id="permission-lock" class="callout" hidden></p>
+      <div class="card card-pad person">
+        <span id="permission-avatar" class="avatar avatar-lg" aria-hidden="true"></span>
+        <div><strong id="permission-name"></strong><span id="permission-email" class="muted"></span></div>
+      </div>
+      <div id="permission-body" class="card"></div>
+      <p id="permission-error" class="form-error" role="alert"></p>
     </section>
 
     <!-- Configurações -->
@@ -375,20 +468,6 @@
   </div>
 </dialog>
 
-<dialog id="user-dialog">
-  <form id="user-form" class="dialog">
-    <header class="dialog-head"><h2>Nova conta</h2><button type="button" class="btn btn-icon btn-ghost" data-close="user-dialog" aria-label="Fechar"><i data-icon="x"></i></button></header>
-    <div class="dialog-body">
-      <div class="field"><label for="user-name">Nome</label><input id="user-name" required maxlength="100" autocomplete="off"></div>
-      <div class="field"><label for="user-email">E-mail</label><input id="user-email" type="email" required maxlength="254" autocomplete="off"></div>
-      <div class="field"><label for="user-password">Senha inicial</label><input id="user-password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"><small class="hint">Envie por um canal seguro. A pessoa pode trocar depois.</small></div>
-      <div class="field"><label for="user-role">Perfil</label><select id="user-role"><option value="member">Membro: usa as instâncias</option><option value="admin">Administrador: instâncias, contas e tokens</option></select></div>
-      <p id="user-error" class="form-error" role="alert"></p>
-    </div>
-    <footer class="dialog-foot"><button type="button" class="btn btn-secondary" data-close="user-dialog">Cancelar</button><button class="btn btn-primary" type="submit">Criar conta</button></footer>
-  </form>
-</dialog>
-
 <dialog id="reset-password-dialog">
   <form id="reset-password-form" class="dialog">
     <header class="dialog-head"><div><h2>Redefinir senha</h2><p id="reset-password-name" class="muted"></p></div><button type="button" class="btn btn-icon btn-ghost" data-close="reset-password-dialog" aria-label="Fechar"><i data-icon="x"></i></button></header>
@@ -399,6 +478,12 @@
     <footer class="dialog-foot"><button type="button" class="btn btn-secondary" data-close="reset-password-dialog">Cancelar</button><button class="btn btn-primary" type="submit">Redefinir senha</button></footer>
   </form>
 </dialog>
+
+<div id="bulk-bar" class="bulkbar" hidden>
+  <span id="bulk-count"></span>
+  <button id="bulk-action" type="button" class="btn btn-danger-ghost"><i data-icon="trash-2"></i><span id="bulk-action-label"></span></button>
+  <button id="bulk-cancel" type="button" class="btn btn-secondary">Cancelar</button>
+</div>
 
 <dialog id="confirm-dialog">
   <form method="dialog" class="dialog">

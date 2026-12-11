@@ -1,12 +1,11 @@
 /* Original Troven console. Account sessions use a server-managed HttpOnly cookie. */
 'use strict';
 const $ = id => document.getElementById(id);
-let currentUser = null, setupRequired = false, resetUser = null, instances = [], qrName = '', qrTimer, refreshTimer, toastTimer;
+let currentUser = null, setupRequired = false, instances = [], qrName = '', qrTimer, refreshTimer, toastTimer;
 let generation = 0, detailName = '', detailTab = 'overview', loadedTabs = new Set(), loadedData = {}, stateFilter = 'all', openapi = null, openapiPromise = null;
 const SPRITE = '/manager/assets/lucide.svg#';
 const stateLabels = {open: 'Conectada', connecting: 'Conectando', close: 'Desconectada', closed: 'Desconectada'};
-const roleLabels = {owner: 'Administrador', admin: 'Administrador', member: 'Membro'};
-const views = {instances: 'Instâncias', instance: 'Instância', api: 'API e integrações', team: 'Equipe', settings: 'Configurações'};
+const views = {instances: 'Instâncias', instance: 'Instância', api: 'API e integrações', users: 'Usuários', user: 'Usuário', permissions: 'Permissões', permission: 'Permissões do usuário', settings: 'Configurações'};
 const WEBHOOK_EVENTS = [
   ['MESSAGES_UPSERT', 'Mensagens', 'Recebidas e enviadas'],
   ['MESSAGES_UPDATE', 'Status de mensagens', 'Entregue, lida'],
@@ -23,7 +22,9 @@ const WEBHOOK_EVENTS = [
 ];
 const DEFAULT_EVENTS = ['MESSAGES_UPSERT', 'CONNECTION_UPDATE', 'SEND_MESSAGE'];
 const TABS = ['overview', 'send', 'behavior', 'webhook', 'websocket', 'proxy', 'chatwoot'];
-const ADMIN_TABS = ['proxy', 'chatwoot'];
+// Each instance tab belongs to one permission module; the server enforces the same table.
+const TAB_MODULE = {send: 'messages', behavior: 'behavior', webhook: 'webhook', websocket: 'webhook', proxy: 'proxy', chatwoot: 'chatwoot'};
+const VIEW_MODULE = {instance: 'instances', api: 'api', users: 'users', user: 'users', permissions: 'permissions', permission: 'permissions'};
 const BEHAVIOR_FLAGS = ['rejectCall', 'groupsIgnore', 'alwaysOnline', 'readMessages', 'readStatus', 'syncFullHistory'];
 const CHATWOOT_FLAGS = ['signMsg', 'reopenConversation', 'conversationPending', 'autoCreate'];
 
@@ -114,7 +115,7 @@ function signOut() {
   $('ai-preview').textContent = ''; $('ai-preview').hidden = true; $('ai-include-token').checked = false; $('ai-goal').value = '';
   $('credentials').replaceChildren(); $('endpoint-catalog').replaceChildren(); catalogKey = ''; $('endpoint-search').value = ''; $('endpoint-category').value = '';
   $('login-password').value = ''; $('setup-key').value = ''; $('notice').hidden = true;
-  resetDetail(''); $('team-list').replaceChildren(); $('team-nav').hidden = true; $('password-form').reset(); $('login-email').focus();
+  resetDetail(''); $('users-list').replaceChildren(); $('permissions-list').replaceChildren(); clearSelection(); usersCache = []; $('users-nav').hidden = true; $('permissions-nav').hidden = true; $('password-form').reset(); $('login-email').focus();
 }
 async function request(path, method = 'GET', body, timeout = 25000) {
   const current = generation;
@@ -129,7 +130,7 @@ async function request(path, method = 'GET', body, timeout = 25000) {
     let message = data?.response?.message || data?.message || data?.error;
     if (Array.isArray(message)) message = message.map(item => typeof item === 'string' ? item : JSON.stringify(item)).join(' ');
     if (response.status === 401) { signOut(); $('login-error').textContent = 'Sua sessão terminou. Entre novamente.'; message = 'Sua sessão terminou. Entre novamente.'; }
-    if (response.status === 403) message = 'Sua conta não tem permissão para esta operação.';
+    if (response.status === 403) { message = 'Sua conta não tem permissão para esta operação.'; refreshAccount().catch(() => {}); }
     throw Error(typeof message === 'string' ? message : 'Não foi possível concluir a operação (HTTP ' + response.status + ').');
   }
   return data;
@@ -155,21 +156,55 @@ async function busy(target, action, errorTarget) {
     else if (currentUser) notify(message, true);
   } finally { target.disabled = false; target.replaceChildren(...content); }
 }
-const isAdmin = () => ['owner', 'admin'].includes(currentUser?.role);
+const can = (module, action = 'ver') => !!currentUser && (currentUser.full || (currentUser.permissions?.[module]?.includes('ver') && currentUser.permissions[module].includes(action)));
+const tabAllowed = tab => tab === 'overview' || can(TAB_MODULE[tab]);
+// Shows only what the account may use. The server checks every request again.
+function applyAccess() {
+  if (!currentUser) return;
+  $('account-name').textContent = currentUser.name; $('account-role').textContent = roleText(currentUser); setAvatar($('account-avatar'), currentUser);
+  $('users-nav').hidden = !can('users'); $('permissions-nav').hidden = !can('permissions');
+  document.querySelector('.nav [data-view="api"]').hidden = !can('api');
+  $('new-instance').hidden = !can('instances', 'criar');
+  $('ai-token-option').hidden = !can('instances', 'ver_token');
+  for (const item of document.querySelectorAll('[data-tab]')) item.hidden = !tabAllowed(item.dataset.tab);
+  $('detail-send').hidden = !can('messages'); $('detail-api').hidden = !can('api');
+  document.querySelector('.quick').hidden = $('detail-send').hidden && $('detail-api').hidden;
+  document.querySelector('.danger-zone').hidden = !can('instances', 'excluir');
+  // Read-only access: fields stay visible but cannot be changed.
+  for (const tab of ['behavior', 'webhook', 'websocket', 'proxy', 'chatwoot']) {
+    const form = $(tab + '-form'), readOnly = !can(TAB_MODULE[tab], 'editar');
+    for (const field of form.elements) if (field.type !== 'submit') field.disabled = readOnly;
+    form.querySelector('.form-actions').hidden = readOnly;
+  }
+}
+let accountRefreshing = false;
+// Picks up permission changes made by an administrator without asking the person to sign in again.
+async function refreshAccount(fresh) {
+  if (accountRefreshing || !currentUser) return;
+  accountRefreshing = true;
+  try {
+    const user = fresh || (await accountRequest('/me')).user;
+    if (!currentUser) return;
+    const changed = JSON.stringify([user.full, user.permissions, user.name, user.photo]) !== JSON.stringify([currentUser.full, currentUser.permissions, currentUser.name, currentUser.photo]);
+    currentUser = user;
+    if (changed) { applyAccess(); await loadInstances(); route(); }
+  } finally { accountRefreshing = false; }
+}
 const wait = ms => new Promise(resolve => setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
 
 /* ---------- Navigation ---------- */
 // Routes: #instances, #instance/<name>/<tab>, #api, #team, #settings
 function showView(id, push = true) {
-  if (!views[id] || (id === 'team' && !isAdmin()) || (id === 'instance' && !instances.some(item => item.name === detailName))) id = 'instances';
+  if (!views[id] || (VIEW_MODULE[id] && !can(VIEW_MODULE[id])) || (id === 'instance' && !instances.some(item => item.name === detailName))) id = 'instances';
   for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== id;
   for (const item of document.querySelectorAll('.nav [data-view]')) {
     if (item.dataset.view === (id === 'instance' ? 'instances' : id)) item.setAttribute('aria-current', 'page'); else item.removeAttribute('aria-current');
   }
   document.title = 'Troven WPP · ' + (id === 'instance' ? detailName : views[id]);
-  const hash = '#' + id + (id === 'instance' ? '/' + encodeURIComponent(detailName) + '/' + detailTab : '');
+  const hash = '#' + id + (id === 'instance' ? '/' + encodeURIComponent(detailName) + '/' + detailTab : id === 'user' ? '/' + (editingUserId || 'new') : id === 'permission' ? '/' + editingPermissionId : '');
   if (location.hash !== hash) history[push ? 'pushState' : 'replaceState'](null, '', hash);
-  if (id === 'team') loadUsers().catch(error => { $('team-error').textContent = error.message; });
+  if (id === 'users') showUsers(); else if (id === 'permissions') showPermissions();
+  syncBulkBar();
   if (id === 'api') renderApi();
 }
 function route() {
@@ -177,7 +212,9 @@ function route() {
   if (id === 'instance' && name) {
     let decoded = ''; try { decoded = decodeURIComponent(name); } catch {}
     openInstance(decoded, tab, false);
-  } else showView(id || 'instances', false);
+  } else if (id === 'user' && name && can('users')) openUserEditor(name === 'new' ? null : name, false);
+  else if (id === 'permission' && name && can('permissions')) openPermissionEditor(name, false);
+  else showView(id === 'user' || id === 'permission' ? id + 's' : id || 'instances', false);
 }
 
 /* ---------- Instances ---------- */
@@ -194,7 +231,7 @@ function renderInstances() {
   const filter = $('search').value.trim().toLocaleLowerCase('pt-BR');
   const list = $('instance-list'); list.replaceChildren();
   const open = instances.filter(item => item.state === 'open').length;
-  $('instances-summary').textContent = instances.length
+  $('instances-summary').textContent = !can('instances') ? 'Sem acesso às instâncias.' : instances.length
     ? instances.length + (instances.length === 1 ? ' instância, ' : ' instâncias, ') + open + (open === 1 ? ' conectada.' : ' conectadas.')
     : 'Crie uma instância para começar.';
   const hadChoice = $('ai-instance').options.length > 0;
@@ -205,9 +242,10 @@ function renderInstances() {
     (item.name + ' ' + item.profileName + ' ' + phoneOf(item)).toLocaleLowerCase('pt-BR').includes(filter));
   if (!visible.length) {
     const empty = node('div', undefined, 'empty');
-    empty.append(icon('plug'), node('h3', instances.length ? 'Nenhuma instância encontrada' : 'Nenhuma instância ainda'));
-    empty.append(node('p', instances.length ? 'Mude a busca ou o filtro.' : 'Crie uma instância e leia o QR code com o WhatsApp que ela vai usar.'));
-    if (!instances.length) { const create = button('Nova instância', 'plus', 'btn-primary', ''); create.onclick = openCreate; empty.append(create); }
+    const blocked = !can('instances');
+    empty.append(icon(blocked ? 'lock' : 'plug'), node('h3', blocked ? 'Você ainda não tem acesso' : instances.length ? 'Nenhuma instância encontrada' : 'Nenhuma instância ainda'));
+    empty.append(node('p', blocked ? 'Peça a quem administra o painel para liberar as telas que você vai usar.' : instances.length ? 'Mude a busca ou o filtro.' : can('instances', 'criar') ? 'Crie uma instância e leia o QR code com o WhatsApp que ela vai usar.' : 'Peça a quem administra o painel para criar uma instância.'));
+    if (!instances.length && can('instances', 'criar')) { const create = button('Nova instância', 'plus', 'btn-primary', ''); create.onclick = openCreate; empty.append(create); }
     list.append(empty); return;
   }
   for (const item of visible) {
@@ -224,6 +262,7 @@ function renderInstances() {
   }
 }
 async function loadInstances() {
+  if (!can('instances')) { instances = []; renderInstances(); $('updated').textContent = ''; return; }
   const data = await request('/instance/fetchInstances');
   if (!Array.isArray(data)) throw Error('Formato da lista de instâncias incompatível com este painel.');
   instances = data.map(row => ({
@@ -251,7 +290,7 @@ function resetDetail(name) {
 function openInstance(name, tab = 'overview', push = true) {
   if (!instances.some(item => item.name === name)) { showView('instances', false); return; }
   if (name !== detailName) resetDetail(name);
-  detailTab = TABS.includes(tab) && (isAdmin() || !ADMIN_TABS.includes(tab)) ? tab : 'overview';
+  detailTab = TABS.includes(tab) && tabAllowed(tab) ? tab : 'overview';
   renderDetail(); showView('instance', push); selectDetailTab(detailTab);
   if (push) window.scrollTo({top: 0});
 }
@@ -269,9 +308,10 @@ function renderDetail() {
   $('detail-title').textContent = item.name;
   $('detail-badge').textContent = stateLabels[item.state] || 'Estado desconhecido'; $('detail-badge').className = stateBadge(item);
   $('detail-sub').textContent = describe(item);
-  $('detail-connect').hidden = item.state === 'open';
-  $('detail-restart').hidden = item.state !== 'open' && item.state !== 'connecting';
-  $('detail-logout').hidden = item.state !== 'open' && item.state !== 'connecting';
+  const connectable = can('instances', 'conectar');
+  $('detail-connect').hidden = item.state === 'open' || !connectable;
+  $('detail-restart').hidden = (item.state !== 'open' && item.state !== 'connecting') || !connectable;
+  $('detail-logout').hidden = (item.state !== 'open' && item.state !== 'connecting') || !connectable;
   const stats = $('detail-stats'); stats.replaceChildren(); stats.hidden = !item.counts;
   for (const [label, key] of [['Mensagens', 'Message'], ['Contatos', 'Contact'], ['Conversas', 'Chat']]) {
     const box = node('div'); box.append(node('dt', label), node('dd', Number(item.counts?.[key] || 0).toLocaleString('pt-BR'))); stats.append(box);
@@ -283,7 +323,7 @@ function renderDetail() {
   info.dataset.signature = signature; info.replaceChildren();
   credentialRow(info, 'Nome na API', node('span', item.name, 'value'), copyButton(item.name, '', 'Nome copiado.', 'btn-ghost'));
   if (item.token) credentialRow(info, 'Token', ...secretValue(item.token));
-  else credentialRow(info, 'Token', node('span', isAdmin() ? 'Indisponível.' : 'Visível só para administradores.', 'muted'));
+  else credentialRow(info, 'Token', node('span', can('instances', 'ver_token') ? 'Indisponível.' : 'Você não tem permissão para ver o token.', 'muted'));
   if (item.id) credentialRow(info, 'ID', node('span', item.id, 'value'), copyButton(item.id, '', 'ID copiado.', 'btn-ghost'));
   if (item.integration) credentialRow(info, 'Tipo', node('span', item.integration === 'WHATSAPP-BAILEYS' ? 'WhatsApp Web (Baileys)' : item.integration));
   if (item.createdAt) credentialRow(info, 'Criada em', node('span', new Date(item.createdAt).toLocaleString('pt-BR')));
@@ -480,13 +520,10 @@ async function enterWorkspace(user) {
   currentUser = user; await loadInstances();
   if (!$('login').hidden) { $('login').classList.add('leaving'); await wait(280); $('login').classList.remove('leaving'); }
   $('session-loading').hidden = true; $('login').hidden = true; $('workspace').hidden = false; $('login-password').value = ''; $('setup-key').value = '';
-  $('account-name').textContent = user.name; $('account-role').textContent = roleLabels[user.role] || user.role;
-  $('account-avatar').textContent = initials(user.name);
-  $('team-nav').hidden = !isAdmin(); $('ai-token-option').hidden = !isAdmin();
-  for (const item of document.querySelectorAll('[data-admin]')) item.hidden = !isAdmin();
+  applyAccess();
   $('api-address').textContent = location.origin;
   route();
-  clearInterval(refreshTimer); refreshTimer = setInterval(() => { if (!document.hidden) loadInstances().catch(error => { if (currentUser) notify(error.message, true); }); }, 30000);
+  clearInterval(refreshTimer); refreshTimer = setInterval(() => { if (!document.hidden) refreshAccount().then(() => loadInstances()).catch(error => { if (currentUser) notify(error.message, true); }); }, 30000);
 }
 $('login-form').onsubmit = event => {
   event.preventDefault(); $('login-error').textContent = '';
@@ -617,7 +654,7 @@ function renderCredentials(instance) {
   if (instance && instance.token) {
     credentialRow(list, 'Token de ' + instance.name, ...secretValue(instance.token));
   } else if (instance) {
-    credentialRow(list, 'Token de ' + instance.name, node('span', isAdmin() ? 'Token indisponível para esta instância.' : 'Visível só para administradores. Peça o token a um administrador.', 'muted'));
+    credentialRow(list, 'Token de ' + instance.name, node('span', can('instances', 'ver_token') ? 'Token indisponível para esta instância.' : 'Você não tem permissão para ver o token. Peça a quem administra o painel.', 'muted'));
   } else {
     credentialRow(list, 'Token da instância', node('span', 'Selecione uma instância acima para ver o token dela.', 'muted'));
   }
@@ -630,7 +667,7 @@ function buildPrompt() {
   const name = instance ? instance.name : '{instancia}';
   const encoded = instance ? encodeURIComponent(instance.name) : '{instancia}';
   const goal = $('ai-goal').value.trim();
-  const token = isAdmin() && $('ai-include-token').checked && instance?.token ? instance.token : '';
+  const token = can('instances', 'ver_token') && $('ai-include-token').checked && instance?.token ? instance.token : '';
   const lines = [
     '# Integração com o Troven WPP (API de WhatsApp)', '',
     'Quero que você me ajude a integrar meu sistema ao Troven WPP, uma API REST de WhatsApp compatível com a Evolution API v2 (base 2.4.0-rc2, conexão via WhatsApp Web/Baileys).', '',
@@ -833,43 +870,6 @@ function renderEventChecks(container, selected) {
 const checkedEvents = container => [...container.querySelectorAll('input:checked')].map(input => input.value);
 
 /* ---------- Team ---------- */
-async function loadUsers() {
-  $('team-error').textContent = '';
-  const current = generation;
-  const list = $('team-list');
-  if (!list.children.length) list.replaceChildren(node('div', undefined, 'skeleton'), node('div', undefined, 'skeleton'));
-  const data = await accountRequest('/users');
-  if (current !== generation || !currentUser) return;
-  list.replaceChildren();
-  for (const user of data.users) {
-    const row = node('article', undefined, 'row' + (user.active ? '' : ' is-inactive'));
-    const main = node('div', undefined, 'row-main'); main.append(node('h3', user.name + (user.id === currentUser.id ? ' (você)' : '')), node('p', user.email));
-    const badge = node('span', (roleLabels[user.role] || user.role) + (user.active ? '' : ', desativada'), 'badge badge-plain');
-    const actions = node('div', undefined, 'row-actions');
-    if (user.role !== 'owner' && user.id !== currentUser.id) {
-      const reset = button('Redefinir senha', 'key-round');
-      reset.onclick = () => { resetUser = user; $('reset-password-name').textContent = user.name + ' · ' + user.email; $('reset-password-form').reset(); $('reset-password-error').textContent = ''; $('reset-password-dialog').showModal(); };
-      const toggle = button(user.active ? 'Desativar' : 'Reativar', user.active ? 'lock' : 'refresh-cw', user.active ? 'btn-danger-ghost' : 'btn-secondary');
-      toggle.onclick = async () => {
-        if (!await confirmAction({title: (user.active ? 'Desativar' : 'Reativar') + ' conta?', text: user.active ? user.name + ' perde o acesso ao painel e as sessões abertas são encerradas.' : user.name + ' volta a acessar o painel com a senha atual.', confirm: user.active ? 'Desativar conta' : 'Reativar conta', danger: user.active})) return;
-        busy(toggle, async () => { await accountRequest('/users/' + encodeURIComponent(user.id), 'PATCH', {active: !user.active}); await loadUsers(); notify(user.active ? 'Conta desativada.' : 'Conta reativada.'); });
-      };
-      actions.append(reset, toggle);
-    }
-    row.append(node('span', initials(user.name), 'avatar'), main, badge, actions); list.append(row);
-  }
-}
-$('new-user').onclick = () => { $('user-form').reset(); $('user-error').textContent = ''; $('user-dialog').showModal(); $('user-name').focus(); };
-$('user-form').onsubmit = event => {
-  event.preventDefault(); $('user-error').textContent = '';
-  busy(event.submitter, async () => { await accountRequest('/users', 'POST', {name: $('user-name').value.trim(), email: $('user-email').value.trim(), password: $('user-password').value, role: $('user-role').value}); $('user-dialog').close(); await loadUsers(); notify('Conta criada. Envie a senha inicial por um canal seguro.'); }, $('user-error'));
-};
-$('user-dialog').addEventListener('close', () => { $('user-password').value = ''; });
-$('reset-password-form').onsubmit = event => {
-  event.preventDefault(); $('reset-password-error').textContent = '';
-  busy(event.submitter, async () => { await accountRequest('/users/' + encodeURIComponent(resetUser.id) + '/password', 'POST', {password: $('reset-password-value').value}); $('reset-password-dialog').close(); notify('Senha redefinida. As sessões anteriores foram encerradas.'); }, $('reset-password-error'));
-};
-$('reset-password-dialog').addEventListener('close', () => { $('reset-password-value').value = ''; resetUser = null; });
 $('password-form').onsubmit = event => {
   event.preventDefault(); $('password-result').textContent = '';
   busy(event.submitter, async () => { await accountRequest('/password', 'POST', {currentPassword: $('current-password').value, password: $('new-password').value}); $('password-form').reset(); $('password-result').textContent = 'Senha alterada. Suas outras sessões foram encerradas.'; }, $('password-result'));
