@@ -98,17 +98,25 @@ export class TrovenAccounts {
     if (!valid || !user?.active) throw new AccountError(401, 'E-mail ou senha incorretos.');
     return user;
   }
-  async issue(userId: string) {
+  async issue(userId: string, passwordHash?: string) {
+    const observedHash = passwordHash || (await this.db.trovenUser.findUnique({ where: { id: userId } })).passwordHash;
     const token = randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000);
     await this.db.trovenSession.deleteMany({ where: { expiresAt: { lt: new Date() } } });
-    await this.db.trovenSession.create({ data: { id: digest(token), userId, expiresAt } });
+    await this.db.trovenSession.create({
+      data: { id: digest(token), userId, expiresAt, credentialStamp: digest(observedHash) },
+    });
     return { token, expiresAt };
   }
   async authenticate(token: string) {
     if (!/^[a-f0-9]{64}$/.test(token || '')) throw new AccountError(401, 'Entre para continuar.');
     const session = await this.db.trovenSession.findUnique({ where: { id: digest(token) }, include: { user: true } });
-    if (!session || session.expiresAt <= new Date() || !session.user.active)
+    if (
+      !session ||
+      session.expiresAt <= new Date() ||
+      !session.user.active ||
+      session.credentialStamp !== digest(session.user.passwordHash)
+    )
       throw new AccountError(401, 'Sua sessão terminou. Entre novamente.');
     return session.user;
   }
@@ -138,6 +146,7 @@ export class TrovenAccounts {
       this.db.trovenUser.update({ where: { id: user.id }, data: { passwordHash } }),
       this.db.trovenSession.deleteMany({ where: { userId: user.id } }),
     ]);
+    return this.db.trovenUser.findUnique({ where: { id: user.id } });
   }
   async manage(actor: any, id: string, action: 'active' | 'password', value: unknown) {
     const target = await this.db.trovenUser.findUnique({ where: { id } });

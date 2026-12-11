@@ -108,6 +108,7 @@ test('persistent team sessions, first-admin setup, CSRF, permissions and revocat
     (await call('/auth/login', 'POST', { email: 'member@example.com', password: payload.password })).status,
     401,
   );
+  const previousPasswordHash = users.get(setup.data.user.id).passwordHash;
   const changed = await call(
     '/auth/password',
     'POST',
@@ -115,6 +116,11 @@ test('persistent team sessions, first-admin setup, CSRF, permissions and revocat
     ownerCookie,
   );
   assert.equal(changed.status, 200);
+  const racingLogin = await accounts.issue(setup.data.user.id, previousPasswordHash);
+  await assert.rejects(
+    accounts.authenticate(racingLogin.token),
+    'Old-password login cannot survive a concurrent reset',
+  );
   assert.equal((await call('/auth/me', 'GET', undefined, ownerCookie)).status, 401);
   const newCookie = changed.cookie.split(';')[0];
   assert.equal((await call('/auth/me', 'GET', undefined, newCookie)).status, 200);

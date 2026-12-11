@@ -792,6 +792,7 @@ model TrovenSession {
   id        String     @id @db.VarChar(64)
   userId    String     @db.VarChar(191)
   expiresAt DateTime
+  credentialStamp String @db.VarChar(64)
   user      TrovenUser @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])

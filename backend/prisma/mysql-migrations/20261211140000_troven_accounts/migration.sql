@@ -7,7 +7,7 @@ CREATE TABLE `TrovenUser` (
  `updatedAt` DATETIME(3) NOT NULL, UNIQUE INDEX `TrovenUser_email_key` (`email`), PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE TABLE `TrovenSession` (
- `id` VARCHAR(64) NOT NULL, `userId` VARCHAR(191) NOT NULL, `expiresAt` DATETIME(3) NOT NULL,
+ `id` VARCHAR(64) NOT NULL, `userId` VARCHAR(191) NOT NULL, `expiresAt` DATETIME(3) NOT NULL, `credentialStamp` VARCHAR(64) NOT NULL,
  INDEX `TrovenSession_userId_idx` (`userId`), INDEX `TrovenSession_expiresAt_idx` (`expiresAt`), PRIMARY KEY (`id`),
  CONSTRAINT `TrovenSession_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `TrovenUser` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

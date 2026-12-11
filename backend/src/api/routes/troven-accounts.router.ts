@@ -42,7 +42,7 @@ export function buildTrovenAccountsRouter({
   }
   async function setSession(req: Request, res: Response, user: any) {
     await accounts.logout(token(req));
-    const session = await accounts.issue(user.id);
+    const session = await accounts.issue(user.id, user.passwordHash);
     res.cookie(cookie, session.token, {
       ...cookieOptions,
       expires: session.expiresAt,
@@ -117,8 +117,12 @@ export function buildTrovenAccountsRouter({
     '/auth/password',
     handle(async (req, res) => {
       throttle('password:' + res.locals.trovenUser.id, 10);
-      await accounts.changePassword(res.locals.trovenUser, req.body?.currentPassword, req.body?.password);
-      await setSession(req, res, res.locals.trovenUser);
+      const updated = await accounts.changePassword(
+        res.locals.trovenUser,
+        req.body?.currentPassword,
+        req.body?.password,
+      );
+      await setSession(req, res, updated);
     }),
   );
   router.use('/auth/users', (_req, res, next) => {
