@@ -582,7 +582,7 @@ const ENDPOINTS = [
   {title: 'Estado da instância', method: 'GET', path: '/instance/connectionState/{instance}', about: 'instance.state: open (conectada), connecting ou close.'},
   {title: 'Gerar QR code', method: 'GET', path: '/instance/connect/{instance}', about: 'Retorna base64 (imagem PNG) e pairingCode para conectar o WhatsApp.'},
   {title: 'Configurar webhook', method: 'POST', path: '/webhook/set/{instance}', about: 'Define a URL que recebe os eventos da instância.', body: {webhook: {enabled: true, url: 'https://seu-sistema.com/webhook', events: DEFAULT_EVENTS, byEvents: false, base64: false}}},
-  {title: 'Listar instâncias', method: 'GET', path: '/instance/fetchInstances', global: true, about: 'Exige a chave global. Com o token de uma instância, retorna só ela.'},
+  {title: 'Listar instâncias', method: 'GET', path: '/instance/fetchInstances', global: true, about: 'Com a chave global lista todas as instâncias; com o token de uma instância, retorna só ela.'},
   {title: 'Criar instância', method: 'POST', path: '/instance/create', global: true, about: 'Exige a chave global. A resposta traz o token da nova instância.', body: {instanceName: 'atendimento', integration: 'WHATSAPP-BAILEYS', qrcode: true}},
 ];
 function selectedInstance() { return instances.find(item => item.name === $('ai-instance').value) || null; }
@@ -613,7 +613,7 @@ function codeBlock(sources) {
 function methodBadge(method) { return node('span', method, 'method method-' + method.toLowerCase()); }
 function endpointPrompt(endpoint, instance) {
   return [
-    'Preciso integrar meu sistema com a API de WhatsApp Troven WPP (compatível com Evolution API v2).',
+    'Preciso integrar meu sistema com a API de WhatsApp Troven WPP.',
     '', 'Endpoint: ' + endpoint.method + ' ' + location.origin + resolvePath(endpoint.path, instance),
     'Autenticação: cabeçalho HTTP apikey com ' + (endpoint.global ? 'a chave global (variável de ambiente TROVEN_API_KEY).' : 'o token da instância (variável de ambiente TROVEN_TOKEN).'),
     endpoint.about ? 'Observação: ' + endpoint.about : '',
@@ -670,7 +670,7 @@ function buildPrompt() {
   const token = can('instances', 'ver_token') && $('ai-include-token').checked && instance?.token ? instance.token : '';
   const lines = [
     '# Integração com o Troven WPP (API de WhatsApp)', '',
-    'Quero que você me ajude a integrar meu sistema ao Troven WPP, uma API REST de WhatsApp compatível com a Evolution API v2 (base 2.4.0-rc2, conexão via WhatsApp Web/Baileys).', '',
+    'Quero que você me ajude a integrar meu sistema ao Troven WPP, uma API REST de WhatsApp (conexão via WhatsApp Web).', '',
     '## Objetivo', goal || '(Descreva aqui o que você quer construir.)', '',
     '## Acesso',
     '- URL base: ' + location.origin,
@@ -680,7 +680,9 @@ function buildPrompt() {
     '- Chave global (`TROVEN_API_KEY`): só necessária para criar/listar instâncias e para o MCP.',
     '- Especificação OpenAPI completa: ' + location.origin + '/docs/openapi.json',
     '- Documentação interativa: ' + location.origin + '/docs/',
-    '- Números: DDI + DDD + número, só dígitos (ex.: 5511999999999). Em respostas e webhooks o contato aparece como `5511999999999@s.whatsapp.net`.', '',
+    '- Números: DDI + DDD + número, só dígitos (ex.: 5511999999999). Em respostas e webhooks o contato aparece como `5511999999999@s.whatsapp.net`.',
+    '- Grupos: o identificador termina em `@g.us` e pode ser usado no campo `number`. Em mensagens de grupo, quem escreveu vem em `data.key.participant`.',
+    '- Contatos `@lid`: o WhatsApp às vezes identifica o contato por um código terminado em `@lid`. Quando o número é conhecido, `data.key.remoteJid` já vem com ele. Se ainda vier `@lid`, o número não foi resolvido: responda usando esse mesmo valor no campo `number` e não o trate como telefone.', '',
     '## Endpoints principais',
   ];
   for (const endpoint of ENDPOINTS) {
@@ -694,15 +696,26 @@ function buildPrompt() {
     'Formato aproximado de uma mensagem recebida (confira com um evento real):',
     '```json', JSON.stringify({event: 'messages.upsert', instance: name, data: {key: {remoteJid: EXAMPLE_NUMBER + '@s.whatsapp.net', fromMe: false, id: '3EB0...'}, pushName: 'Cliente', message: {conversation: 'Olá, quero saber do meu pedido'}, messageType: 'conversation', messageTimestamp: 1765400000}, date_time: '2026-12-11T10:00:00.000Z', server_url: location.origin, apikey: '<token da instância>'}, null, 2), '```',
     '- Texto simples vem em `data.message.conversation`; texto com formatação ou resposta em `data.message.extendedTextMessage.text`.',
-    '- Resposta de botão: `data.message.buttonsResponseMessage.selectedButtonId`. Resposta de lista: `data.message.listResponseMessage.singleSelectReply.selectedRowId`.',
+    '- Resposta de botão: o formato depende da versão do WhatsApp, então trate os dois. O mais comum é `data.message.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson`, um texto JSON que contém `id` (o identificador do botão) e `display_text`; em versões antigas vem em `data.message.buttonsResponseMessage.selectedButtonId`. Confirme com um evento real antes de depender de um formato.',
+    '- Resposta de lista: `data.message.listResponseMessage.singleSelectReply.selectedRowId`.',
+    '- Resposta de enquete: chega criptografada. Para ler os votos use `POST /chat/getPollVote/' + encoded + '`.',
     '- Ignore eventos com `data.key.fromMe = true` para não responder às próprias mensagens.',
-    '- Responda ao webhook com HTTP 200 rapidamente e processe em segundo plano.', '',
+    '- Responda ao webhook com HTTP 200 rapidamente e processe em segundo plano.',
+    '- O mesmo evento pode chegar mais de uma vez: guarde o `data.key.id` já processado e ignore repetidos.',
+    '- Mídia recebida (imagem, áudio, documento): ative `base64: true` no webhook para receber o arquivo em base64, ou baixe depois com `POST /chat/getBase64FromMediaMessage/' + encoded + '` enviando `{"message": {"key": {"id": "<data.key.id>"}}}`.',
+    '', '## Segurança do webhook',
+    'Qualquer pessoa que descubra a URL do seu webhook pode enviar eventos falsos. Proteja assim:',
+    '- Ao configurar o webhook, envie `headers` com um segredo, por exemplo `{"x-webhook-secret": "<valor longo e aleatório>"}`. O Troven repete esse cabeçalho em cada chamada.',
+    '- No seu servidor, compare o cabeçalho com o segredo guardado em variável de ambiente (comparação em tempo constante) e responda 401 se for diferente ou se faltar.',
+    '- Use HTTPS na URL do webhook e não registre o segredo nem o token em logs.', '',
     '## MCP (opcional, para agentes de IA)',
     'Servidor MCP Streamable HTTP em ' + location.origin + '/mcp com cabeçalho `apikey` (chave global). Ferramentas: list_instances, create_instance, connect_instance, connection_state, send_text, set_webhook, get_webhook, api_request, api_documentation.', '',
     '## Regras importantes',
     '- HTTP 200/201 significa que a API aceitou o envio, não que a mensagem foi entregue. Use MESSAGES_UPDATE para acompanhar o status.',
     '- Não repita envios automaticamente sem controle de duplicidade.',
-    '- Botões: no máximo 3. Listas: no máximo 10 itens. Respeite as regras do WhatsApp contra spam.',
+    '- Botões: até 3 respostas rápidas (`reply`), ou até 2 entre `url`, `call` e `copy`, ou 1 botão `pix` sozinho. Não misture respostas rápidas com os outros tipos. Listas: no máximo 10 itens no total.',
+    '- Envios em massa: espace as mensagens (alguns segundos entre uma e outra, usando `delay` ou uma fila), evite mandar a mesma mensagem idêntica para muita gente e só escreva para quem espera receber. Envio agressivo pode bloquear o número.',
+    '- Se o envio falhar com erro de conexão, consulte `GET /instance/connectionState/' + encoded + '` antes de tentar de novo.',
     '- Chame a API sempre do backend; nunca exponha o token no navegador ou app.', '',
     'Com base nisso, gere o código da integração na stack que eu usar (pergunte se eu não disser), com tratamento de erros e configuração por variáveis de ambiente.');
   return lines.join('\n');
