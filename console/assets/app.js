@@ -1,13 +1,24 @@
 /* Original Troven console. Administrative API key stays in memory only. */
 'use strict';
 const $ = id => document.getElementById(id);
-let apiKey = '', instances = [], qrName = '', qrTimer, refreshTimer, generation = 0;
+let apiKey = '', instances = [], qrName = '', qrTimer, refreshTimer, generation = 0, editingWebhook = '';
 const stateLabels = {open:'Conectada',connecting:'Conectando',close:'Desconectada',closed:'Desconectada'};
 function node(tag, text, className) {
   const item = document.createElement(tag);
   if (text !== undefined) item.textContent = text;
   if (className) item.className = className;
   return item;
+}
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [key, value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false'})) svg.setAttribute(key,value);
+  svg.setAttribute('class', 'icon' + (name === 'loader-circle' ? ' spin' : ''));
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', '/manager/assets/lucide.svg#' + name);svg.append(use);return svg;
+}
+function action(label, name, className) {
+  const button = node('button', undefined, className);
+  button.append(icon(name), node('span', label));return button;
 }
 function notify(text, failure = false) {
   $('notice').textContent = text;
@@ -42,13 +53,13 @@ async function request(path, method = 'GET', body) {
 }
 async function busy(button, action, errorTarget) {
   button.disabled = true;
-  const label = button.textContent;
-  button.textContent = 'Aguarde…';
+  const content = Array.from(button.childNodes).map(child => child.cloneNode(true));
+  button.replaceChildren(icon('loader-circle'), node('span','Aguarde…'));
   try { await action(); } catch (error) {
     const message = error.name === 'TimeoutError' ? 'A solicitação demorou demais. Confira o estado antes de tentar novamente.' : error.message;
     if (errorTarget) errorTarget.textContent = message;
     else if (apiKey) notify(message, true);
-  } finally { button.disabled = false; button.textContent = label; }
+  } finally { button.disabled = false; button.replaceChildren(...content); }
 }
 function showView(id) {
   for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== id;
@@ -69,10 +80,10 @@ function renderInstances() {
   }
   $('send-instance').value = selected;
   if (!visible.length) {
-    const empty = node('div', undefined, 'empty');
-    empty.append(node('div','◫','empty-icon'),node('h3',instances.length ? 'Nenhuma conexão encontrada' : 'Sua primeira conexão começa aqui.'));
+    const empty = node('div', undefined, 'empty'); empty.append(icon('plug'));
+    empty.append(Object.assign(node('div',undefined,'empty-icon'), { }),node('h3',instances.length ? 'Nenhuma conexão encontrada' : 'Sua primeira conexão começa aqui.'));
     empty.append(node('p',instances.length ? 'Tente outro nome na busca.' : 'Adicione um número de WhatsApp e abra espaço para novas conversas.'));
-    if (!instances.length) { const button=node('button','+ Criar primeira conexão','primary');button.onclick=()=>openCreate();empty.append(button); }
+    if (!instances.length) { const button=action('Criar primeira conexão','plus','primary');button.onclick=()=>openCreate();empty.append(button); }
     list.append(empty);return;
   }
   for (const item of visible) {
@@ -80,14 +91,15 @@ function renderInstances() {
     card.append(node('span',stateLabels[item.state] || 'Estado indisponível','status ' + (item.state === 'open' ? 'open' : '')),
       node('h3',item.name),node('p',item.profileName || 'Conexão WhatsApp'));
     const actions=node('div',undefined,'instance-actions');
-    const connect=node('button',item.state === 'open' ? 'Enviar mensagem ↗' : 'Conectar ↗','primary');
+    const connect=action(item.state === 'open' ? 'Enviar mensagem' : 'Conectar',item.state === 'open' ? 'send' : 'plug','primary');
     connect.onclick=()=>{ if(item.state==='open'){showView('messages');$('send-instance').value=item.name;}else openQr(item.name); };
-    const remove=node('button','Excluir','secondary');
+    const remove=action('Excluir','trash-2','secondary');
     remove.onclick=()=>{
       if(!confirm('Excluir a conexão "'+item.name+'"? O número será desconectado e a instância será removida.'))return;
       busy(remove,async()=>{await request('/instance/delete/'+encodeURIComponent(item.name),'DELETE');notify('Conexão removida.');await loadInstances();});
     };
-    actions.append(connect,remove);card.append(actions);list.append(card);
+    const webhook = action('Webhook','webhook','secondary'); webhook.onclick=()=>openWebhook(item.name);
+    actions.append(connect,webhook,remove);card.append(actions);list.append(card);
   }
 }
 async function loadInstances() {
@@ -131,7 +143,7 @@ $('login-form').onsubmit=event=>{
   busy(event.submitter,async()=>{
     try {await loadInstances();}catch(error){apiKey='';throw error;}
     $('login').hidden=true;$('workspace').hidden=false;$('key').value='';
-    $('api-address').textContent=location.origin;showView('connections');
+    $('api-address').textContent=location.origin; $('mcp-address').textContent=location.origin+'/mcp';showView('connections');
     clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!document.hidden)loadInstances().catch(error=>notify(error.message,true));},30000);
   },$('login-error'));
 };
@@ -147,8 +159,11 @@ $('create-form').onsubmit=event=>{
   event.preventDefault();$('create-error').textContent='';const name=$('instance-name').value.trim();
   if(!name){$('create-error').textContent='Informe o nome da conexão.';return;}
   busy(event.submitter,async()=>{
-    await request('/instance/create','POST',{instanceName:name,integration:'WHATSAPP-BAILEYS',qrcode:true});
-    $('create-dialog').close();$('instance-name').value='';notify('Conexão criada. Leia o QR code para continuar.');
+    const payload={instanceName:name,integration:'WHATSAPP-BAILEYS',qrcode:true};
+    const webhookUrl=$('create-webhook-url').value.trim();
+    if(webhookUrl)payload.webhook={enabled:true,url:validWebhookUrl(webhookUrl),events:['MESSAGES_UPSERT','CONNECTION_UPDATE','SEND_MESSAGE'],byEvents:false,base64:false};
+    await request('/instance/create','POST',payload);
+    $('create-dialog').close();$('instance-name').value='';$('create-webhook-url').value='';notify('Conexão criada. Leia o QR code para continuar.');
     await loadInstances();openQr(name);
   },$('create-error'));
 };
@@ -178,27 +193,47 @@ $('message-form').onsubmit=event=>{
   },$('send-result'));
 };
 
-// Preserve upstream public activation protocol; never bypass licensing checks.
-$('register-license').onclick=()=>busy($('register-license'),async()=>{
-  $('activation-result').textContent='';
-  const callback=location.origin+'/manager/';
-  const data=await request('/license/register?redirect_uri='+encodeURIComponent(callback));
-  if(data.status==='active'){$('activation-result').textContent='A instalação já está ativa.';return;}
-  const url=new URL(data.register_url);
-  if(url.protocol!=='https:' || url.username || url.password)throw Error('O serviço retornou um link de ativação inválido.');
-  $('registration-link').href=url.href;$('registration-link').hidden=false;
-  $('activation-result').textContent='Abra o cadastro e siga as instruções do provedor.';
-},$('activation-result'));
-$('activate-license').onclick=()=>busy($('activate-license'),async()=>{
-  const code=$('activation-code').value.trim();
-  if(!code)throw Error('Informe o código de ativação.');
-  await request('/license/activate?code='+encodeURIComponent(code));
-  $('activation-code').value='';$('activation-result').textContent='Instalação ativada. Entre com sua chave de administrador.';
-},$('activation-result'));
-const callbackUrl=new URL(location.href);
-if(callbackUrl.searchParams.has('code')) {
-  $('activation-code').value=callbackUrl.searchParams.get('code');
-  callbackUrl.searchParams.delete('code');history.replaceState(null,'',callbackUrl.pathname+callbackUrl.search+callbackUrl.hash);
-  document.querySelector('.activation').open=true;
-  $('activation-result').textContent='Código recebido. Clique em Ativar instalação para confirmar.';
+
+function validWebhookUrl(value) {
+  const url=new URL(value);
+  if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw Error('Use uma URL HTTP/HTTPS sem credenciais.');
+  return url.href;
 }
+async function openWebhook(name) {
+  const current=generation; editingWebhook=name;
+  $('webhook-name').textContent=name;$('webhook-error').textContent='';
+  $('webhook-form').reset();$('webhook-dialog').showModal();
+  $('webhook-url').required=false;
+  const submit=$('webhook-form').querySelector('[type="submit"]');submit.disabled=true;
+  let loaded=false;
+  try {
+    const data=await request('/webhook/find/'+encodeURIComponent(name));
+    if(current!==generation||editingWebhook!==name||!$('webhook-dialog').open)return;
+    $('webhook-enabled').checked=Boolean(data?.enabled);
+    $('webhook-url').value=data?.url||'';
+    $('webhook-events').value=(data?.events||['MESSAGES_UPSERT','CONNECTION_UPDATE','SEND_MESSAGE']).join('\n');
+    $('webhook-by-events').checked=Boolean(data?.webhookByEvents??data?.byEvents);
+    $('webhook-base64').checked=Boolean(data?.webhookBase64??data?.base64);
+    $('webhook-headers').value=JSON.stringify(data?.headers||{},null,2);
+    $('webhook-url').required=$('webhook-enabled').checked;
+    loaded=true;
+  }catch(error){if(current===generation)$('webhook-error').textContent=error.message;}
+  finally{if(current===generation&&editingWebhook===name)submit.disabled=!loaded;}
+}
+$('webhook-enabled').onchange=()=>{$('webhook-url').required=$('webhook-enabled').checked;};
+$('webhook-form').onsubmit=event=>{
+  event.preventDefault();$('webhook-error').textContent='';
+  busy(event.submitter,async()=>{
+    const enabled=$('webhook-enabled').checked;
+    const value=$('webhook-url').value.trim();
+    const url=value?validWebhookUrl(value):'';
+    if(enabled&&!url)throw Error('Informe a URL do webhook.');
+    const events=[...new Set($('webhook-events').value.split(/[\n,]/).map(x=>x.trim()).filter(Boolean))];
+    let headers;
+    try{headers=JSON.parse($('webhook-headers').value||'{}');}catch{throw Error('Cabeçalhos precisam ser um JSON válido.');}
+    if(!headers||Array.isArray(headers)||typeof headers!=='object'||Object.values(headers).some(x=>typeof x!=='string'))throw Error('Use um objeto JSON com cabeçalhos de texto.');
+    await request('/webhook/set/'+encodeURIComponent(editingWebhook),'POST',{webhook:{enabled,url,events,headers,byEvents:$('webhook-by-events').checked,base64:$('webhook-base64').checked}});
+    $('webhook-dialog').close();notify('Webhook atualizado.');
+  },$('webhook-error'));
+};
+$('webhook-dialog').addEventListener('close',()=>{editingWebhook='';$('webhook-headers').value='';});

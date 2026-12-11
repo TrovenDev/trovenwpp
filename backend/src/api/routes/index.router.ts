@@ -202,11 +202,14 @@ router
   .get('/', async (req, res) => {
     res.status(HttpStatus.OK).json({
       status: HttpStatus.OK,
-      message: 'Welcome to the Evolution API, it is working!',
+      // Modified by Troven: retain the API contract and identify the maintained fork.
+      message: 'Troven WPP API is running.',
       version: packageJson.version,
+      trovenVersion: '0.2.0',
+      baseVersion: '2.4.0-rc2',
       clientName: databaseConfig.CONNECTION.CLIENT_NAME,
       manager: !serverConfig.DISABLE_MANAGER ? `${req.protocol}://${req.get('host')}/manager` : undefined,
-      documentation: `https://doc.evolution-api.com`,
+      documentation: `${req.protocol}://${req.get('host')}/docs/`,
       whatsappWebVersion: (await fetchLatestWaWebVersion({})).version.join('.'),
     });
   })

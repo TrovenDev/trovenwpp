@@ -1,0 +1,1321 @@
+{
+  "base": "2.4.0-rc2",
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/",
+      "schema": null,
+      "guarded": false,
+      "source": "src/api/routes/index.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/baileys/assertSessions/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/channel/whatsapp/baileys.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/baileys/createParticipantNodes/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/channel/whatsapp/baileys.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/baileys/generateMessageID/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/channel/whatsapp/baileys.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/baileys/generateMessageTag/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/channel/whatsapp/baileys.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/baileys/getAuthState/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/channel/whatsapp/baileys.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/baileys/getUSyncDevices/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/channel/whatsapp/baileys.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/baileys/onWhatsapp/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/channel/whatsapp/baileys.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/baileys/profilePictureUrl/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/channel/whatsapp/baileys.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/baileys/sendNode/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/channel/whatsapp/baileys.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/baileys/signalRepositoryDecryptMessage/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/channel/whatsapp/baileys.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/business/getCatalog/:instanceName",
+      "schema": "catalogSchema",
+      "guarded": true,
+      "source": "src/api/routes/business.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/business/getCollections/:instanceName",
+      "schema": "collectionsSchema",
+      "guarded": true,
+      "source": "src/api/routes/business.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/call/offer/:instanceName",
+      "schema": "offerCallSchema",
+      "guarded": true,
+      "source": "src/api/routes/call.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/archiveChat/:instanceName",
+      "schema": "archiveChatSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/chat/deleteMessageForEveryone/:instanceName",
+      "schema": "deleteMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/fetchBusinessProfile/:instanceName",
+      "schema": "profilePictureSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/chat/fetchPrivacySettings/:instanceName",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/fetchProfile/:instanceName",
+      "schema": "profileSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/fetchProfilePictureUrl/:instanceName",
+      "schema": "profilePictureSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/findChannels/:instanceName",
+      "schema": "contactValidateSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/chat/findChatByRemoteJid/:instanceName",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/findChats/:instanceName",
+      "schema": "contactValidateSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/findContacts/:instanceName",
+      "schema": "contactValidateSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/findMessages/:instanceName",
+      "schema": "messageValidateSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/findStatusMessage/:instanceName",
+      "schema": "messageUpSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/getBase64FromMediaMessage/:instanceName",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/getPollVote/:instanceName",
+      "schema": "decryptPollVoteSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/markChatUnread/:instanceName",
+      "schema": "markChatUnreadSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/markMessageAsPlayed/:instanceName",
+      "schema": "markMessageAsPlayedSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/markMessageAsRead/:instanceName",
+      "schema": "readMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/chat/removeProfilePicture/:instanceName",
+      "schema": "profilePictureSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/sendPresence/:instanceName",
+      "schema": "presenceSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/updateBlockStatus/:instanceName",
+      "schema": "blockUserSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/updateMessage/:instanceName",
+      "schema": "updateMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/updatePrivacySettings/:instanceName",
+      "schema": "privacySettingsSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/updateProfileName/:instanceName",
+      "schema": "profileNameSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/updateProfilePicture/:instanceName",
+      "schema": "profilePictureSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/updateProfileStatus/:instanceName",
+      "schema": "profileStatusSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/whatsappNumbers/:instanceName",
+      "schema": "whatsappNumberSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/chatwoot/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/chatwoot/routes/chatwoot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chatwoot/set/:instanceName",
+      "schema": "chatwootSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/chatwoot/routes/chatwoot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/chatwoot/webhook/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": false,
+      "source": "src/api/integrations/chatbot/chatwoot/routes/chatwoot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/dify/changeStatus/:instanceName",
+      "schema": "difyStatusSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/dify/routes/dify.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/dify/create/:instanceName",
+      "schema": "difySchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/dify/routes/dify.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/dify/delete/:difyId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/dify/routes/dify.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/dify/fetch/:difyId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/dify/routes/dify.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/dify/fetchSessions/:difyId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/dify/routes/dify.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/dify/fetchSettings/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/dify/routes/dify.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/dify/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/dify/routes/dify.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/dify/ignoreJid/:instanceName",
+      "schema": "difyIgnoreJidSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/dify/routes/dify.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/dify/settings/:instanceName",
+      "schema": "difySettingSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/dify/routes/dify.router.ts"
+    },
+    {
+      "method": "PUT",
+      "path": "/dify/update/:difyId/:instanceName",
+      "schema": "difySchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/dify/routes/dify.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/evoai/changeStatus/:instanceName",
+      "schema": "evoaiStatusSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evoai/routes/evoai.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/evoai/create/:instanceName",
+      "schema": "evoaiSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evoai/routes/evoai.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/evoai/delete/:evoaiId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evoai/routes/evoai.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/evoai/fetch/:evoaiId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evoai/routes/evoai.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/evoai/fetchSessions/:evoaiId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evoai/routes/evoai.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/evoai/fetchSettings/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evoai/routes/evoai.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/evoai/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evoai/routes/evoai.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/evoai/ignoreJid/:instanceName",
+      "schema": "evoaiIgnoreJidSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evoai/routes/evoai.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/evoai/settings/:instanceName",
+      "schema": "evoaiSettingSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evoai/routes/evoai.router.ts"
+    },
+    {
+      "method": "PUT",
+      "path": "/evoai/update/:evoaiId/:instanceName",
+      "schema": "evoaiSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evoai/routes/evoai.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/evolutionBot/changeStatus/:instanceName",
+      "schema": "evolutionBotStatusSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evolutionBot/routes/evolutionBot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/evolutionBot/create/:instanceName",
+      "schema": "evolutionBotSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evolutionBot/routes/evolutionBot.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/evolutionBot/delete/:evolutionBotId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evolutionBot/routes/evolutionBot.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/evolutionBot/fetch/:evolutionBotId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evolutionBot/routes/evolutionBot.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/evolutionBot/fetchSessions/:evolutionBotId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evolutionBot/routes/evolutionBot.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/evolutionBot/fetchSettings/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evolutionBot/routes/evolutionBot.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/evolutionBot/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evolutionBot/routes/evolutionBot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/evolutionBot/ignoreJid/:instanceName",
+      "schema": "evolutionBotIgnoreJidSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evolutionBot/routes/evolutionBot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/evolutionBot/settings/:instanceName",
+      "schema": "evolutionBotSettingSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evolutionBot/routes/evolutionBot.router.ts"
+    },
+    {
+      "method": "PUT",
+      "path": "/evolutionBot/update/:evolutionBotId/:instanceName",
+      "schema": "evolutionBotSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/evolutionBot/routes/evolutionBot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/flowise/changeStatus/:instanceName",
+      "schema": "flowiseStatusSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/flowise/routes/flowise.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/flowise/create/:instanceName",
+      "schema": "flowiseSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/flowise/routes/flowise.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/flowise/delete/:flowiseId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/flowise/routes/flowise.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/flowise/fetch/:flowiseId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/flowise/routes/flowise.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/flowise/fetchSessions/:flowiseId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/flowise/routes/flowise.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/flowise/fetchSettings/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/flowise/routes/flowise.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/flowise/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/flowise/routes/flowise.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/flowise/ignoreJid/:instanceName",
+      "schema": "flowiseIgnoreJidSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/flowise/routes/flowise.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/flowise/settings/:instanceName",
+      "schema": "flowiseSettingSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/flowise/routes/flowise.router.ts"
+    },
+    {
+      "method": "PUT",
+      "path": "/flowise/update/:flowiseId/:instanceName",
+      "schema": "flowiseSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/flowise/routes/flowise.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/group/acceptInviteCode/:instanceName",
+      "schema": "AcceptGroupInviteSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/group/create/:instanceName",
+      "schema": "createGroupSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/group/fetchAllGroups/:instanceName",
+      "schema": "getParticipantsSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/group/findGroupInfos/:instanceName",
+      "schema": "groupJidSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/group/inviteCode/:instanceName",
+      "schema": "groupJidSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/group/inviteInfo/:instanceName",
+      "schema": "groupInviteSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/group/leaveGroup/:instanceName",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/group/participants/:instanceName",
+      "schema": "groupJidSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/group/revokeInviteCode/:instanceName",
+      "schema": "groupJidSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/group/sendInvite/:instanceName",
+      "schema": "groupSendInviteSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/group/toggleEphemeral/:instanceName",
+      "schema": "toggleEphemeralSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/group/updateGroupDescription/:instanceName",
+      "schema": "updateGroupDescriptionSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/group/updateGroupPicture/:instanceName",
+      "schema": "updateGroupPictureSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/group/updateGroupSubject/:instanceName",
+      "schema": "updateGroupSubjectSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/group/updateMemberAddMode/:instanceName",
+      "schema": "updateMemberAddModeSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/group/updateParticipant/:instanceName",
+      "schema": "updateParticipantsSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/group/updateSetting/:instanceName",
+      "schema": "updateSettingsSchema",
+      "guarded": true,
+      "source": "src/api/routes/group.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/instance/connect/:instanceName",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/instance.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/instance/connectionState/:instanceName",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/instance.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/instance/create",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/routes/instance.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/instance/delete/:instanceName",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/instance.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/instance/fetchInstances",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/instance.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/instance/logout/:instanceName",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/instance.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/instance/restart/:instanceName",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/instance.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/instance/setPresence/:instanceName",
+      "schema": "presenceOnlySchema",
+      "guarded": true,
+      "source": "src/api/routes/instance.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/kafka/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/kafka/kafka.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/kafka/set/:instanceName",
+      "schema": "eventSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/kafka/kafka.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/label/findLabels/:instanceName",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/label.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/label/handleLabel/:instanceName",
+      "schema": "handleLabelSchema",
+      "guarded": true,
+      "source": "src/api/routes/label.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendButtons/:instanceName",
+      "schema": "buttonsMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendCarousel/:instanceName",
+      "schema": "carouselMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendContact/:instanceName",
+      "schema": "contactMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendList/:instanceName",
+      "schema": "listMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendLocation/:instanceName",
+      "schema": "locationMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendMedia/:instanceName",
+      "schema": "mediaMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendPoll/:instanceName",
+      "schema": "pollMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendPtv/:instanceName",
+      "schema": "ptvMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendReaction/:instanceName",
+      "schema": "reactionMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendStatus/:instanceName",
+      "schema": "statusMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendSticker/:instanceName",
+      "schema": "stickerMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendTemplate/:instanceName",
+      "schema": "templateMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendText/:instanceName",
+      "schema": "textMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/message/sendWhatsAppAudio/:instanceName",
+      "schema": "audioMessageSchema",
+      "guarded": true,
+      "source": "src/api/routes/sendMessage.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/metrics",
+      "schema": null,
+      "guarded": false,
+      "source": "src/api/routes/index.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/n8n/changeStatus/:instanceName",
+      "schema": "n8nStatusSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/n8n/routes/n8n.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/n8n/create/:instanceName",
+      "schema": "n8nSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/n8n/routes/n8n.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/n8n/delete/:n8nId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/n8n/routes/n8n.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/n8n/fetch/:n8nId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/n8n/routes/n8n.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/n8n/fetchSessions/:n8nId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/n8n/routes/n8n.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/n8n/fetchSettings/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/n8n/routes/n8n.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/n8n/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/n8n/routes/n8n.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/n8n/ignoreJid/:instanceName",
+      "schema": "n8nIgnoreJidSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/n8n/routes/n8n.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/n8n/settings/:instanceName",
+      "schema": "n8nSettingSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/n8n/routes/n8n.router.ts"
+    },
+    {
+      "method": "PUT",
+      "path": "/n8n/update/:n8nId/:instanceName",
+      "schema": "n8nSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/n8n/routes/n8n.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/nats/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/nats/nats.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/nats/set/:instanceName",
+      "schema": "eventSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/nats/nats.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/openai/changeStatus/:instanceName",
+      "schema": "openaiStatusSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/openai/create/:instanceName",
+      "schema": "openaiSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/openai/creds/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/openai/creds/:instanceName",
+      "schema": "openaiCredsSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/openai/creds/:openaiCredsId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/openai/delete/:openaiBotId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/openai/fetch/:openaiBotId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/openai/fetchSessions/:openaiBotId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/openai/fetchSettings/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/openai/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/openai/getModels/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/openai/ignoreJid/:instanceName",
+      "schema": "openaiIgnoreJidSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/openai/settings/:instanceName",
+      "schema": "openaiSettingSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "PUT",
+      "path": "/openai/update/:openaiBotId/:instanceName",
+      "schema": "openaiSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/openai/routes/openai.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/proxy/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/routes/proxy.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/proxy/set/:instanceName",
+      "schema": "proxySchema",
+      "guarded": true,
+      "source": "src/api/routes/proxy.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/pusher/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/pusher/pusher.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/pusher/set/:instanceName",
+      "schema": "pusherSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/pusher/pusher.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/rabbitmq/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/rabbitmq/rabbitmq.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/rabbitmq/set/:instanceName",
+      "schema": "eventSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/rabbitmq/rabbitmq.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/s3/getMedia/:instanceName",
+      "schema": "s3Schema",
+      "guarded": true,
+      "source": "src/api/integrations/storage/s3/routes/s3.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/s3/getMediaUrl/:instanceName",
+      "schema": "s3UrlSchema",
+      "guarded": true,
+      "source": "src/api/integrations/storage/s3/routes/s3.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/settings/find/:instanceName",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/settings.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/settings/set/:instanceName",
+      "schema": "settingsSchema",
+      "guarded": true,
+      "source": "src/api/routes/settings.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/sqs/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/sqs/sqs.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/sqs/set/:instanceName",
+      "schema": "eventSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/sqs/sqs.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/template/create/:instanceName",
+      "schema": "templateSchema",
+      "guarded": true,
+      "source": "src/api/routes/template.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/template/delete/:instanceName",
+      "schema": "templateDeleteSchema",
+      "guarded": true,
+      "source": "src/api/routes/template.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/template/edit/:instanceName",
+      "schema": "templateEditSchema",
+      "guarded": true,
+      "source": "src/api/routes/template.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/template/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/routes/template.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/typebot/changeStatus/:instanceName",
+      "schema": "typebotStatusSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/typebot/routes/typebot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/typebot/create/:instanceName",
+      "schema": "typebotSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/typebot/routes/typebot.router.ts"
+    },
+    {
+      "method": "DELETE",
+      "path": "/typebot/delete/:typebotId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/typebot/routes/typebot.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/typebot/fetch/:typebotId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/typebot/routes/typebot.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/typebot/fetchSessions/:typebotId/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/typebot/routes/typebot.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/typebot/fetchSettings/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/typebot/routes/typebot.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/typebot/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/typebot/routes/typebot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/typebot/ignoreJid/:instanceName",
+      "schema": "typebotIgnoreJidSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/typebot/routes/typebot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/typebot/settings/:instanceName",
+      "schema": "typebotSettingSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/typebot/routes/typebot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/typebot/start/:instanceName",
+      "schema": "typebotStartSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/typebot/routes/typebot.router.ts"
+    },
+    {
+      "method": "PUT",
+      "path": "/typebot/update/:typebotId/:instanceName",
+      "schema": "typebotSchema",
+      "guarded": true,
+      "source": "src/api/integrations/chatbot/typebot/routes/typebot.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/verify-creds",
+      "schema": null,
+      "guarded": true,
+      "source": "src/api/routes/index.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/webhook/evolution",
+      "schema": null,
+      "guarded": false,
+      "source": "src/api/integrations/channel/evolution/evolution.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/webhook/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/webhook/webhook.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/webhook/meta",
+      "schema": null,
+      "guarded": false,
+      "source": "src/api/integrations/channel/meta/meta.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/webhook/meta",
+      "schema": null,
+      "guarded": false,
+      "source": "src/api/integrations/channel/meta/meta.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/webhook/set/:instanceName",
+      "schema": "webhookSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/webhook/webhook.router.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/websocket/find/:instanceName",
+      "schema": "instanceSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/websocket/websocket.router.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/websocket/set/:instanceName",
+      "schema": "eventSchema",
+      "guarded": true,
+      "source": "src/api/integrations/event/websocket/websocket.router.ts"
+    }
+  ]
+}

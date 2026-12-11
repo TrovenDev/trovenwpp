@@ -1,0 +1,23 @@
+Troven WPP 0.2 — maintained full-function rc2 fork
+
+The product retains the backend architecture and business implementations imported from Evolution API 2.4.0-rc2. This is a maintained derivative, not a claim that all inherited source was authored by Troven. Original LICENSE/copyright are preserved and administrator settings disclose the base. Baileys remains 7.0.0-rc.9 with the status ACK patch.
+
+Operational independence: Troven bootstrap uses the existing local AUTHENTICATION_API_KEY guard, does not import/init the external licensing runtime, and does not mount registration/activation routes or send its licensing heartbeat/shutdown callbacks. No fake active-license response is implemented. Inactive original licensing sources are kept as provenance; they are not used by startup. Existing API keys and instance permissions remain enforced. No database tables or credentials are deleted or migrated for this change.
+
+Parity scope: a TypeScript AST inventory found 188 REST operations in the retained rc2 router graph. Method/path, schema identifier and guard presence are compared against the baseline in tests. Business controllers, WhatsApp messaging, media/buttons/lists, chat/group/contact operations and integrations are retained, not replaced by a minimal server. This establishes route/source preservation, NOT exhaustive live functional verification. External providers (Meta, Chatwoot, Typebot, storage, AI providers, optional Evolution channel) still require their own normal configuration when used.
+
+Troven additions:
+- Local-key login; no provider activation form in the Troven console.
+- Lucide 1.90.0 static SVG sprite, bundled locally with its ISC license.
+- Webhook URL during instance creation; per-instance edit dialog for enabled state, URL, events, headers, byEvents and base64, using retained /webhook/set and /webhook/find APIs.
+- Local Swagger documentation at /docs/; OpenAPI at /docs/openapi.json and /openapi.json; inventory at /docs/catalog.json. Schemas are taken from the retained validators where available. APIs without an exported schema are explicitly marked with x-schema-reference or a generic object, not invented validation rules.
+- Authenticated stateless Streamable HTTP MCP at /mcp. Send apikey as a custom HTTP header. This is API-key authentication, not an OAuth implementation or a claim of compatibility with clients that require OAuth.
+- MCP tools: list_instances, create_instance, connect_instance, connection_state, send_text, set_webhook, get_webhook, api_request, api_documentation; OpenAPI resource troven://api/openapi. api_request covers all inventoried REST operations and preserves the REST guard/validation through loopback calls. A send/write can have real effects; no automatic mutation retries are performed. Max 8 concurrent MCP requests, 1 MB input and 2 MB API response. Use pagination for large queries.
+
+No new Environment values are required for the existing HTTP-behind-Dokploy installation. The MCP loopback bridge assumes the API listens HTTP internally (as in the provided Compose); direct in-process HTTPS/self-signed deployment needs separate bridge configuration work. API docs and MCP endpoint settings appear in the console.
+
+Dependency change: add pinned @modelcontextprotocol/sdk 1.32.2 and zod 3.25.76. npm requires updated transitive ip-address, proxy-addr, side-channel and side-channel-list entries; Baileys and other direct application versions are preserved. Source build, TypeScript checks, MCP integration tests and fresh-DB container smoke tests run on GitHub, not on the VPS.
+
+Release procedure: keep the production image digest pinned until the full CI run succeeds, anonymous image access is checked, and RELEASE.json/production Composes are deliberately advanced to that verified digest. No deployment or instance login/pairing is performed by these code changes. Existing production data and volumes remain untouched. Keep Auto Deploy disabled until rollout is agreed.
+
+Live validation still required: QR pairing, actual outbound/inbound delivery, media rendering, buttons/lists across clients, offline backlog, webhook delivery to the configured receiver, external integrations and >120-minute status traffic stability. CI uses isolated fake API tools and a fresh test stack; no real WhatsApp account is paired.

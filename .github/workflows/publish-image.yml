@@ -7,10 +7,13 @@ on:
     paths:
       - Dockerfile
       - .dockerignore
+      - NOTICE-TROVEN.txt
       - backend/**
       - console/**
       - troven/**
       - .github/workflows/publish-image.yml
+      - .github/troven-smoke.compose.yml
+      - tools/smoke-release.cjs
 
 concurrency:
   group: troven-image-${{ github.ref }}
@@ -34,6 +37,17 @@ jobs:
           curl -fsSL --retry 3 https://registry.npmjs.org/baileys/-/baileys-7.0.0-rc.9.tgz -o validation/baileys-rc9.tgz
           tar -xzf validation/baileys-rc9.tgz -C validation/baileys package/lib/Socket/messages-recv.js
           node troven/verify-rc9.cjs
+      - name: Verify retained API and MCP protocol
+        working-directory: backend
+        env:
+          HUSKY: '0'
+          DATABASE_PROVIDER: postgresql
+          DATABASE_CONNECTION_URI: postgresql://ci:ci@127.0.0.1:5432/ci
+        run: |
+          npm ci --no-audit --no-fund
+          npm run db:generate
+          node tools/generate-troven-catalog.cjs
+          npx tsx --test test/troven/api.test.ts
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
@@ -63,3 +77,20 @@ jobs:
         run: |
           echo "Image: ghcr.io/trovendev/trovenwpp@$IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
           echo "Build only. No Dokploy deployment was performed." >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke test isolated release without external activation
+        env:
+          TROVEN_SMOKE_IMAGE: ghcr.io/trovendev/trovenwpp@${{ steps.publish.outputs.digest }}
+        run: |
+          docker compose -p troven-ci -f .github/troven-smoke.compose.yml up -d --wait db redis
+          docker compose -p troven-ci -f .github/troven-smoke.compose.yml up -d api
+          node tools/smoke-release.cjs
+      - name: Collect isolated service logs
+        if: failure() && steps.publish.outputs.digest != ''
+        env:
+          TROVEN_SMOKE_IMAGE: ghcr.io/trovendev/trovenwpp@${{ steps.publish.outputs.digest }}
+        run: docker compose -p troven-ci -f .github/troven-smoke.compose.yml logs --tail 150
+      - name: Remove ephemeral CI services
+        if: always() && steps.publish.outputs.digest != ''
+        env:
+          TROVEN_SMOKE_IMAGE: ghcr.io/trovendev/trovenwpp@${{ steps.publish.outputs.digest }}
+        run: docker compose -p troven-ci -f .github/troven-smoke.compose.yml down --volumes --remove-orphans

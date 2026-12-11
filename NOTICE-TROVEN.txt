@@ -1,0 +1,8 @@
+Troven WPP is a maintained derivative of Evolution API 2.4.0-rc2 (upstream commit 5624bdaea81c58e4db60fe2a3a8de7c48bba1e60).
+Original license and copyright notices are preserved in backend/LICENSE and inherited sources.
+
+Troven modifications include console UI/branding, local-key bootstrap, REST catalog/OpenAPI documentation, MCP bridge, per-instance webhook UI, status ACK backport, build/release pipeline and resource containment. Modified inherited runtime files carry Troven notices; dependency manifest/lock changes are documented in TROVEN-0.2.txt and commit history.
+
+Lucide icons: lucide-static 1.90.0, ISC license, Copyright (c) 2026 Lucide Icons and Contributors. The complete icon license is distributed at console/assets/LUCIDE-LICENSE.txt.
+
+Baileys: 7.0.0-rc.9, MIT license. Its original license is retained in the installed package.

@@ -6,10 +6,11 @@ const base = path.resolve(__dirname, '../console');
 const mock = process.argv.includes('--mock');
 let instances = [{name:'Demonstração · Atendimento',connectionStatus:'open',profileName:'Troven · Prévia local'},{name:'Demonstração · Comercial',connectionStatus:'close'}];
 const log = [];
+const webhooks = new Map();
 const server = http.createServer(async (req,res) => {
   const url = new URL(req.url,'http://localhost');
   if (url.pathname === '/__test/requests' && mock) {res.setHeader('Content-Type','application/json');res.end(JSON.stringify(log));return;}
-  if (/^\/(instance|message)\//.test(url.pathname)) {
+  if (/^\/(instance|message|webhook)\//.test(url.pathname)) {
     res.setHeader('Content-Type','application/json');
     if (!mock || req.headers.apikey !== 'troven-preview') {res.statusCode=401;res.end(JSON.stringify({message:'Unauthorized'}));return;}
     let raw='';for await(const chunk of req)raw+=chunk;
@@ -23,6 +24,8 @@ const server = http.createServer(async (req,res) => {
     else if(url.pathname.startsWith('/instance/connectionState/'))result={instance:{state:instances.find(x=>x.name===name)?.connectionStatus || 'close'}};
     else if(url.pathname.startsWith('/instance/connect/'))result={base64:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV1kAAAAASUVORK5CYII='};
     else if(url.pathname.startsWith('/message/'))result={key:{id:'LOCAL-MOCK-ONLY'}};
+    else if(url.pathname.startsWith('/webhook/find/'))result=webhooks.get(name) || null;
+    else if(url.pathname.startsWith('/webhook/set/')){result={...body.webhook,webhookByEvents:body.webhook.byEvents,webhookBase64:body.webhook.base64};webhooks.set(name,result);}
     else {res.statusCode=404;result={message:'Unknown mock route'};}
     res.end(JSON.stringify(result));return;
   }

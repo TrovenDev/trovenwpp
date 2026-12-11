@@ -1,0 +1,33 @@
+# Ephemeral CI only. Test credentials below are deliberately non-production.
+services:
+  api:
+    image: ${TROVEN_SMOKE_IMAGE:?CI image digest required}
+    mem_limit: 768m
+    environment:
+      SERVER_TYPE: http
+      SERVER_PORT: '8080'
+      SERVER_URL: http://127.0.0.1:18080
+      AUTHENTICATION_API_KEY: troven-ci-only-not-a-production-key
+      AUTHENTICATION_TYPE: apikey
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://troven:ci-only@db:5432/troven?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: troven-smoke
+      DATABASE_SAVE_DATA_INSTANCE: 'true'
+      CACHE_REDIS_ENABLED: 'true'
+      CACHE_REDIS_URI: redis://redis:6379/0
+      CACHE_REDIS_PREFIX_KEY: troven-smoke
+      CACHE_REDIS_SAVE_INSTANCES: 'true'
+      TELEMETRY_ENABLED: 'false'
+      TELEMETRY: 'false'
+      NODE_OPTIONS: --max-old-space-size=512
+    ports: ['127.0.0.1:18080:8080']
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: troven, POSTGRES_USER: troven, POSTGRES_PASSWORD: ci-only }
+    healthcheck: { test: [CMD-SHELL, 'pg_isready -U troven -d troven'], interval: 2s, timeout: 3s, retries: 30 }
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: [CMD, redis-cli, ping], interval: 2s, timeout: 3s, retries: 30 }

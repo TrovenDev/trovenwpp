@@ -1,5 +1,6 @@
 *
 !Dockerfile
+!NOTICE-TROVEN.txt
 !backend/
 !backend/**
 !console/
