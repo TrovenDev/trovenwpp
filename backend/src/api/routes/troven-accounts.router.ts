@@ -165,15 +165,26 @@ export function buildTrovenAccountsRouter({
     ['POST', /^\/instance\/create$/],
     ['GET', /^\/instance\/(connect|connectionState)\/[^/]+$/],
     ['DELETE', /^\/instance\/delete\/[^/]+$/],
-    ['POST', /^\/message\/(sendText|sendButtons|sendList)\/[^/]+$/],
+    [
+      'POST',
+      /^\/message\/(sendText|sendMedia|sendWhatsAppAudio|sendSticker|sendPtv|sendButtons|sendList|sendCarousel|sendPoll|sendLocation|sendContact|sendReaction)\/[^/]+$/,
+    ],
     ['POST', /^\/instance\/restart\/[^/]+$/],
     ['DELETE', /^\/instance\/logout\/[^/]+$/],
     ['GET', /^\/(webhook|websocket|settings|proxy|chatwoot)\/find\/[^/]+$/],
     ['POST', /^\/(webhook|websocket|settings|proxy|chatwoot)\/set\/[^/]+$/],
   ] as const;
+  // File uploads travel as base64 inside the JSON body, so only those routes accept a large payload.
+  const mediaBody = json({ limit: '24mb' });
+  const smallBody = json({ limit: '1mb' });
   router.use(
     '/api',
-    json({ limit: '1mb' }),
+    (req, res, next) =>
+      (/^\/message\/(sendMedia|sendWhatsAppAudio|sendSticker|sendPtv)\//.test(req.path) ? mediaBody : smallBody)(
+        req,
+        res,
+        next,
+      ),
     (req, res, next) => {
       if (!allowed.some(([method, pattern]) => method === req.method && pattern.test(req.path)))
         return res.status(404).json({ message: 'Operação indisponível no painel.' });

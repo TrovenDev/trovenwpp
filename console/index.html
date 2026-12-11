@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/manager/assets/app.css">
+  <script defer src="/manager/assets/send.js"></script>
   <script defer src="/manager/assets/app.js"></script>
 </head>
 <body>
@@ -68,7 +69,6 @@
     <img class="brand" src="/manager/assets/troven-negativo.svg" alt="Troven WPP">
     <nav class="nav" aria-label="Navegação principal">
       <button type="button" data-view="instances"><i data-icon="layout-dashboard"></i><span>Instâncias</span></button>
-      <button type="button" data-view="messages"><i data-icon="send"></i><span>Enviar mensagem</span></button>
       <button type="button" data-view="api"><i data-icon="code"></i><span>API e integrações</span></button>
       <button type="button" data-view="team" id="team-nav" hidden><i data-icon="users"></i><span>Equipe</span></button>
       <button type="button" data-view="settings"><i data-icon="settings"></i><span>Configurações</span></button>
@@ -120,6 +120,7 @@
       </header>
       <div class="tabs" role="tablist" aria-label="Configurações da instância">
         <button type="button" role="tab" data-tab="overview">Visão geral</button>
+        <button type="button" role="tab" data-tab="send">Enviar mensagem</button>
         <button type="button" role="tab" data-tab="behavior">Comportamento</button>
         <button type="button" role="tab" data-tab="webhook">Webhook</button>
         <button type="button" role="tab" data-tab="websocket">WebSocket</button>
@@ -137,6 +138,38 @@
         <div class="card card-pad danger-zone">
           <div><h2>Excluir instância</h2><p class="muted">Desconecta o WhatsApp e apaga a instância. Não dá para desfazer.</p></div>
           <button id="detail-delete" type="button" class="btn btn-danger"><i data-icon="trash-2"></i>Excluir instância</button>
+        </div>
+      </div>
+
+      <div data-panel="send" role="tabpanel" hidden>
+        <p id="send-offline" class="callout" hidden>Esta instância está desconectada. Conecte o WhatsApp para enviar.</p>
+        <div class="split">
+          <form id="send-form" class="card card-pad" novalidate>
+            <div class="field">
+              <label for="send-number">Número de destino</label>
+              <input id="send-number" inputmode="tel" autocomplete="off" placeholder="5511999999999" aria-describedby="send-number-error">
+              <small class="hint">DDI + DDD + número. Para grupos, use o ID terminado em @g.us.</small>
+              <small id="send-number-error" class="field-error"></small>
+            </div>
+            <div class="field">
+              <span class="label" id="format-label">Formato</span>
+              <div id="send-formats" class="format-grid" role="radiogroup" aria-labelledby="format-label"></div>
+            </div>
+            <div id="send-fields"></div>
+            <div class="field" id="send-delay-field">
+              <label for="send-delay">Simular digitação, em segundos <span class="optional">opcional</span></label>
+              <input id="send-delay" type="number" min="0" max="20" step="1" placeholder="0" aria-describedby="send-delay-error">
+              <small id="send-delay-error" class="field-error"></small>
+            </div>
+            <div class="form-actions">
+              <button id="send-submit" type="submit" class="btn btn-primary"><i data-icon="send"></i>Enviar mensagem</button>
+            </div>
+            <div id="send-result" class="form-result" role="status"></div>
+          </form>
+          <aside class="preview" aria-label="Prévia da mensagem">
+            <span class="preview-label">Prévia</span>
+            <div id="send-preview" class="chat"></div>
+          </aside>
         </div>
       </div>
 
@@ -221,50 +254,6 @@
       </div>
     </section>
 
-    <!-- Enviar mensagem -->
-    <section id="messages" class="view" aria-labelledby="messages-title" hidden>
-      <header class="page-head">
-        <div>
-          <h1 id="messages-title">Enviar mensagem</h1>
-          <p class="muted">Teste um envio por uma instância conectada. A prévia mostra como a mensagem chega.</p>
-        </div>
-      </header>
-      <div class="split">
-        <form id="message-form" class="card card-pad">
-          <div class="grid-2">
-            <div class="field"><label for="send-instance">Instância</label><select id="send-instance" required></select></div>
-            <div class="field"><label for="number">Número de destino</label><input id="number" required inputmode="numeric" pattern="[0-9]{8,15}" placeholder="5511999999999"><small class="hint">DDI + DDD + número, só dígitos.</small></div>
-          </div>
-          <div class="field">
-            <span class="label" id="type-label">Formato</span>
-            <div class="segmented segmented-full" role="radiogroup" aria-labelledby="type-label">
-              <button type="button" role="radio" data-type="sendText" aria-checked="true">Texto</button>
-              <button type="button" role="radio" data-type="sendButtons" aria-checked="false">Botões</button>
-              <button type="button" role="radio" data-type="sendList" aria-checked="false">Lista</button>
-            </div>
-          </div>
-          <div class="field" id="text-label"><label for="message-text">Mensagem</label><textarea id="message-text" rows="5" required placeholder="Escreva a mensagem"></textarea></div>
-          <div id="interactive-fields" hidden>
-            <div class="grid-2">
-              <div class="field"><label for="message-title">Título</label><input id="message-title" maxlength="120"></div>
-              <div class="field" id="list-button-field"><label for="list-button">Texto do botão da lista</label><input id="list-button" value="Ver opções" maxlength="40"></div>
-            </div>
-            <div class="field"><label for="description">Descrição</label><textarea id="description" rows="2"></textarea></div>
-            <div class="field"><label for="message-footer">Rodapé <span class="optional">opcional</span></label><input id="message-footer" maxlength="60"></div>
-            <div class="field"><label for="items">Opções, uma por linha</label><textarea id="items" rows="4" placeholder="Conhecer os serviços&#10;Falar com a equipe"></textarea><small class="hint" id="items-hint">Até 3 botões.</small></div>
-          </div>
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary"><i data-icon="send"></i>Enviar mensagem</button>
-          </div>
-          <p id="send-result" class="form-result" role="status"></p>
-        </form>
-        <aside class="preview" aria-label="Prévia da mensagem">
-          <span class="preview-label">Prévia</span>
-          <div class="chat"><div id="preview-bubble" class="bubble"></div></div>
-        </aside>
-      </div>
-    </section>
-
     <!-- API e integrações -->
     <section id="api" class="view" aria-labelledby="api-title" hidden>
       <header class="page-head">
@@ -298,18 +287,12 @@
       </div>
 
       <div class="card">
-        <div class="card-head card-head-row">
-          <div><h2>Endpoints</h2><p class="muted">Exemplos prontos com o endereço e a instância selecionada.</p></div>
-          <div class="segmented" role="tablist" aria-label="Lista de endpoints">
-            <button type="button" role="tab" id="tab-common" aria-selected="true" aria-controls="endpoints-common">Principais</button>
-            <button type="button" role="tab" id="tab-all" aria-selected="false" aria-controls="endpoints-all">Todos</button>
-          </div>
+        <div class="card-head"><h2>Endpoints</h2><p id="endpoint-count" class="muted">Todos os endpoints, separados por função.</p></div>
+        <div class="toolbar toolbar-inset">
+          <div class="search"><i data-icon="search"></i><input id="endpoint-search" type="search" aria-label="Buscar endpoint" placeholder="Buscar: enviar, grupo, webhook…"></div>
+          <select id="endpoint-category" aria-label="Categoria"><option value="">Todas as categorias</option></select>
         </div>
-        <div id="endpoints-common" role="tabpanel" aria-labelledby="tab-common" class="endpoint-list"></div>
-        <div id="endpoints-all" role="tabpanel" aria-labelledby="tab-all" hidden>
-          <div class="toolbar toolbar-inset"><div class="search"><i data-icon="search"></i><input id="endpoint-search" type="search" aria-label="Buscar endpoint" placeholder="Buscar: sendMedia, group, webhook…"></div></div>
-          <div id="endpoint-catalog" class="endpoint-list"></div>
-        </div>
+        <div id="endpoint-catalog" class="endpoint-list"></div>
       </div>
     </section>
 

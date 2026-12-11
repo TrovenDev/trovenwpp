@@ -2,11 +2,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let currentUser = null, setupRequired = false, resetUser = null, instances = [], qrName = '', qrTimer, refreshTimer, toastTimer;
-let generation = 0, detailName = '', detailTab = 'overview', loadedTabs = new Set(), loadedData = {}, stateFilter = 'all', messageKind = 'sendText', openapi = null, openapiPromise = null;
+let generation = 0, detailName = '', detailTab = 'overview', loadedTabs = new Set(), loadedData = {}, stateFilter = 'all', openapi = null, openapiPromise = null;
 const SPRITE = '/manager/assets/lucide.svg#';
 const stateLabels = {open: 'Conectada', connecting: 'Conectando', close: 'Desconectada', closed: 'Desconectada'};
 const roleLabels = {owner: 'Administrador', admin: 'Administrador', member: 'Membro'};
-const views = {instances: 'Instâncias', instance: 'Instância', messages: 'Enviar mensagem', api: 'API e integrações', team: 'Equipe', settings: 'Configurações'};
+const views = {instances: 'Instâncias', instance: 'Instância', api: 'API e integrações', team: 'Equipe', settings: 'Configurações'};
 const WEBHOOK_EVENTS = [
   ['MESSAGES_UPSERT', 'Mensagens', 'Recebidas e enviadas'],
   ['MESSAGES_UPDATE', 'Status de mensagens', 'Entregue, lida'],
@@ -22,7 +22,7 @@ const WEBHOOK_EVENTS = [
   ['CALL', 'Chamadas', 'Ligações recebidas'],
 ];
 const DEFAULT_EVENTS = ['MESSAGES_UPSERT', 'CONNECTION_UPDATE', 'SEND_MESSAGE'];
-const TABS = ['overview', 'behavior', 'webhook', 'websocket', 'proxy', 'chatwoot'];
+const TABS = ['overview', 'send', 'behavior', 'webhook', 'websocket', 'proxy', 'chatwoot'];
 const ADMIN_TABS = ['proxy', 'chatwoot'];
 const BEHAVIOR_FLAGS = ['rejectCall', 'groupsIgnore', 'alwaysOnline', 'readMessages', 'readStatus', 'syncFullHistory'];
 const CHATWOOT_FLAGS = ['signMsg', 'reopenConversation', 'conversationPending', 'autoCreate'];
@@ -109,19 +109,18 @@ function signOut() {
   clearInterval(qrTimer); clearInterval(refreshTimer);
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   $('session-loading').hidden = true; $('workspace').hidden = true; $('login').hidden = false;
-  $('instance-list').replaceChildren(); $('send-instance').replaceChildren(); $('ai-instance').replaceChildren();
-  $('qr-body').replaceChildren(); $('message-form').reset(); $('create-form').reset();
-  setMessageKind('sendText'); $('send-result').textContent = '';
+  $('instance-list').replaceChildren(); $('ai-instance').replaceChildren();
+  $('qr-body').replaceChildren(); $('create-form').reset();
   $('ai-preview').textContent = ''; $('ai-preview').hidden = true; $('ai-include-token').checked = false; $('ai-goal').value = '';
-  $('credentials').replaceChildren(); $('endpoints-common').replaceChildren(); $('endpoint-catalog').replaceChildren();
+  $('credentials').replaceChildren(); $('endpoint-catalog').replaceChildren(); catalogKey = ''; $('endpoint-search').value = ''; $('endpoint-category').value = '';
   $('login-password').value = ''; $('setup-key').value = ''; $('notice').hidden = true;
   resetDetail(''); $('team-list').replaceChildren(); $('team-nav').hidden = true; $('password-form').reset(); $('login-email').focus();
 }
-async function request(path, method = 'GET', body) {
+async function request(path, method = 'GET', body, timeout = 25000) {
   const current = generation;
   const response = await fetch('/console/api' + path, {method, headers: {'Content-Type': 'application/json', 'x-troven-request': '1'},
     body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store',
-    credentials: 'same-origin', signal: AbortSignal.timeout(25000)});
+    credentials: 'same-origin', signal: AbortSignal.timeout(timeout)});
   let data;
   try { const raw = await response.text(); data = raw ? JSON.parse(raw) : undefined; if (!raw && !response.ok) throw Error(); }
   catch { throw Error('A API retornou uma resposta inesperada. Confira o serviço.'); }
@@ -160,7 +159,7 @@ const isAdmin = () => ['owner', 'admin'].includes(currentUser?.role);
 const wait = ms => new Promise(resolve => setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
 
 /* ---------- Navigation ---------- */
-// Routes: #instances, #instance/<name>/<tab>, #messages, #api, #team, #settings
+// Routes: #instances, #instance/<name>/<tab>, #api, #team, #settings
 function showView(id, push = true) {
   if (!views[id] || (id === 'team' && !isAdmin()) || (id === 'instance' && !instances.some(item => item.name === detailName))) id = 'instances';
   for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== id;
@@ -172,7 +171,6 @@ function showView(id, push = true) {
   if (location.hash !== hash) history[push ? 'pushState' : 'replaceState'](null, '', hash);
   if (id === 'team') loadUsers().catch(error => { $('team-error').textContent = error.message; });
   if (id === 'api') renderApi();
-  if (id === 'messages') renderPreview();
 }
 function route() {
   const [id, name, tab] = location.hash.slice(1).split('/');
@@ -199,7 +197,6 @@ function renderInstances() {
   $('instances-summary').textContent = instances.length
     ? instances.length + (instances.length === 1 ? ' instância, ' : ' instâncias, ') + open + (open === 1 ? ' conectada.' : ' conectadas.')
     : 'Crie uma instância para começar.';
-  renderSelect($('send-instance'), true, 'Selecione a instância');
   const hadChoice = $('ai-instance').options.length > 0;
   renderSelect($('ai-instance'), false, 'Nenhuma (usar exemplo)');
   if (!hadChoice && instances.length) $('ai-instance').value = (instances.find(item => item.state === 'open') || instances[0]).name;
@@ -246,7 +243,8 @@ async function loadInstances() {
 const currentInstance = () => instances.find(item => item.name === detailName);
 function resetDetail(name) {
   detailName = name; loadedTabs = new Set(); loadedData = {};
-  for (const tab of TABS.slice(1)) { $(tab + '-form').reset(); $(tab + '-error').textContent = ''; }
+  resetSend();
+  for (const tab of TABS.filter(item => !['overview', 'send'].includes(item))) { $(tab + '-form').reset(); $(tab + '-error').textContent = ''; }
   $('webhook-events').replaceChildren(); $('websocket-events').replaceChildren(); $('detail-info').replaceChildren();
   $('chatwoot-hook').textContent = ''; $('chatwoot-hook-field').hidden = true;
 }
@@ -262,9 +260,11 @@ function selectDetailTab(tab) {
   for (const item of document.querySelectorAll('[data-tab]')) item.setAttribute('aria-selected', String(item.dataset.tab === tab));
   for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== tab;
   history.replaceState(null, '', '#instance/' + encodeURIComponent(detailName) + '/' + tab);
-  if (tab !== 'overview') loadTab(tab);
+  if (tab === 'send') syncSendState(currentInstance());
+  else if (tab !== 'overview') loadTab(tab);
 }
 function renderDetail() {
+  syncSendState(currentInstance());
   const item = currentInstance(); if (!item) return;
   $('detail-title').textContent = item.name;
   $('detail-badge').textContent = stateLabels[item.state] || 'Estado desconhecido'; $('detail-badge').className = stateBadge(item);
@@ -430,7 +430,7 @@ $('detail-delete').onclick = async () => {
   if (!await confirmAction({title: 'Excluir instância?', text: 'A instância "' + name + '" será desconectada e apagada. Integrações que usam o token dela deixam de funcionar.', confirm: 'Excluir instância'})) return;
   busy($('detail-delete'), async () => { await request('/instance/delete/' + encodeURIComponent(name), 'DELETE'); notify('Instância excluída.'); showView('instances'); await loadInstances(); });
 };
-$('detail-send').onclick = () => { showView('messages'); $('send-instance').value = detailName; renderPreview(); };
+$('detail-send').onclick = () => { selectDetailTab('send'); window.scrollTo({top: 0}); };
 $('detail-api').onclick = () => { $('ai-instance').value = detailName; showView('api'); window.scrollTo({top: 0}); };
 
 function openCreate() { $('create-error').textContent = ''; $('create-dialog').showModal(); $('instance-name').focus(); }
@@ -525,65 +525,21 @@ async function initializeAccount() {
 }
 $('session-loading-retry').onclick = initializeAccount;
 
-/* ---------- Messages ---------- */
-function setMessageKind(kind) {
-  messageKind = kind;
-  for (const item of document.querySelectorAll('[data-type]')) item.setAttribute('aria-checked', String(item.dataset.type === kind));
-  const text = kind === 'sendText';
-  $('text-label').hidden = !text; $('message-text').required = text; $('interactive-fields').hidden = text;
-  $('message-title').required = !text; $('items').required = !text;
-  $('list-button-field').hidden = kind !== 'sendList';
-  $('items-hint').textContent = kind === 'sendButtons' ? 'Até 3 botões de resposta.' : 'Até 10 itens na lista.';
-  renderPreview();
-}
-function messageItems() { return $('items').value.split('\n').map(x => x.trim()).filter(Boolean); }
-function renderPreview() {
-  const bubble = $('preview-bubble'); bubble.replaceChildren(); bubble.className = 'bubble';
-  if (messageKind === 'sendText') {
-    const text = $('message-text').value;
-    if (!text.trim()) { bubble.classList.add('is-empty'); bubble.textContent = 'Sua mensagem aparece aqui.'; return; }
-    bubble.textContent = text; return;
-  }
-  const title = $('message-title').value.trim(), description = $('description').value.trim(), footer = $('message-footer').value.trim();
-  if (!title && !description && !messageItems().length) { bubble.classList.add('is-empty'); bubble.textContent = 'Preencha título e opções para ver a prévia.'; return; }
-  if (title) bubble.append(node('strong', title));
-  if (description) bubble.append(node('span', description));
-  if (footer) bubble.append(node('small', footer));
-  const options = node('div', undefined, 'bubble-buttons');
-  if (messageKind === 'sendButtons') for (const item of messageItems().slice(0, 3)) options.append(node('span', item));
-  else options.append(node('span', $('list-button').value.trim() || 'Ver opções'));
-  bubble.append(options);
-}
-for (const item of document.querySelectorAll('[data-type]')) item.onclick = () => setMessageKind(item.dataset.type);
-for (const id of ['message-text', 'message-title', 'description', 'message-footer', 'items', 'list-button']) $(id).addEventListener('input', renderPreview);
-$('message-form').onsubmit = event => {
-  event.preventDefault();
-  busy(event.submitter, async () => {
-    const name = $('send-instance').value, number = $('number').value.trim(), kind = messageKind;
-    if (!name) throw Error('Selecione uma instância conectada.');
-    const body = {number};
-    if (kind === 'sendText') body.text = $('message-text').value;
-    else {
-      const items = messageItems(); const limit = kind === 'sendButtons' ? 3 : 10;
-      if (!items.length || items.length > limit) throw Error('Informe entre 1 e ' + limit + ' opções.');
-      body.title = $('message-title').value.trim(); body.description = $('description').value;
-      const footer = $('message-footer').value.trim();
-      if (kind === 'sendButtons') { if (footer) body.footer = footer; body.buttons = items.map((text, i) => ({type: 'reply', displayText: text, id: 'troven-' + (i + 1)})); }
-      else { body.footerText = footer; body.buttonText = $('list-button').value.trim() || 'Ver opções'; body.sections = [{title: 'Opções', rows: items.map((text, i) => ({title: text, description: '', rowId: 'troven-' + (i + 1)}))}]; }
-    }
-    const data = await request('/message/' + kind + '/' + encodeURIComponent(name), 'POST', body);
-    $('send-result').textContent = 'Mensagem aceita pela API' + (data.key?.id ? ' (ID ' + data.key.id + ')' : '') + '. Confira o recebimento no aparelho de destino.';
-  }, $('send-result'));
-};
-
 /* ---------- API & AI integration ---------- */
 const EXAMPLE_NUMBER = '5511999999999';
 const ENDPOINTS = [
   {title: 'Enviar texto', method: 'POST', path: '/message/sendText/{instance}', about: 'Envia uma mensagem de texto. Aceita delay (ms) para simular digitação.', body: {number: EXAMPLE_NUMBER, text: 'Olá! Seu pedido foi confirmado.'}},
   {title: 'Enviar imagem, vídeo ou documento', method: 'POST', path: '/message/sendMedia/{instance}', about: 'mediatype: image, video, document ou audio. media pode ser uma URL pública ou base64.', body: {number: EXAMPLE_NUMBER, mediatype: 'image', mimetype: 'image/jpeg', caption: 'Seu comprovante', media: 'https://exemplo.com/comprovante.jpg', fileName: 'comprovante.jpg'}},
   {title: 'Enviar áudio (como gravado)', method: 'POST', path: '/message/sendWhatsAppAudio/{instance}', about: 'Envia como mensagem de voz. audio pode ser URL ou base64.', body: {number: EXAMPLE_NUMBER, audio: 'https://exemplo.com/audio.mp3'}},
-  {title: 'Enviar botões', method: 'POST', path: '/message/sendButtons/{instance}', about: 'Até 3 botões de resposta. A escolha do cliente chega no webhook MESSAGES_UPSERT.', body: {number: EXAMPLE_NUMBER, title: 'Confirma o horário?', description: 'Amanhã às 14h', footer: 'Troven', buttons: [{type: 'reply', displayText: 'Confirmar', id: 'confirmar'}, {type: 'reply', displayText: 'Remarcar', id: 'remarcar'}]}},
-  {title: 'Enviar lista de opções', method: 'POST', path: '/message/sendList/{instance}', about: 'Até 10 itens. footerText é obrigatório (pode ser vazio).', body: {number: EXAMPLE_NUMBER, title: 'Como podemos ajudar?', description: 'Escolha uma opção', footerText: 'Troven', buttonText: 'Ver opções', sections: [{title: 'Atendimento', rows: [{title: 'Segunda via', description: 'Boleto ou fatura', rowId: 'segunda-via'}, {title: 'Falar com a equipe', description: '', rowId: 'humano'}]}]}},
+  {title: 'Enviar botões', method: 'POST', path: '/message/sendButtons/{instance}', about: 'type: reply (até 3), url, call ou copy (até 2 juntos), ou pix (sozinho). Respostas rápidas não se misturam com os outros tipos.', body: {number: EXAMPLE_NUMBER, title: 'Confirma o horário?', description: 'Amanhã às 14h', footer: 'Troven', buttons: [{type: 'reply', displayText: 'Confirmar', id: 'confirmar'}, {type: 'reply', displayText: 'Remarcar', id: 'remarcar'}]}},
+  {title: 'Enviar lista de opções', method: 'POST', path: '/message/sendList/{instance}', about: 'Até 10 itens. footerText é obrigatório (pode ser vazio). Omita description em vez de enviar vazio.', body: {number: EXAMPLE_NUMBER, title: 'Como podemos ajudar?', description: 'Escolha uma opção', footerText: 'Troven', buttonText: 'Ver opções', sections: [{title: 'Atendimento', rows: [{title: 'Segunda via', description: 'Boleto ou fatura', rowId: 'segunda-via'}, {title: 'Falar com a equipe', rowId: 'humano'}]}]}},
+  {title: 'Enviar carrossel', method: 'POST', path: '/message/sendCarousel/{instance}', about: 'Até 10 cartões, cada um com 1 a 3 botões (reply, url, call ou copy).', body: {number: EXAMPLE_NUMBER, body: 'Conheça nossos planos', cards: [{title: 'Básico', body: 'Para começar', imageUrl: 'https://exemplo.com/basico.jpg', buttons: [{type: 'reply', displayText: 'Quero este', id: 'basico'}]}]}},
+  {title: 'Enviar enquete', method: 'POST', path: '/message/sendPoll/{instance}', about: 'De 2 a 10 opções diferentes.', body: {number: EXAMPLE_NUMBER, name: 'Qual horário prefere?', selectableCount: 1, values: ['Manhã', 'Tarde']}},
+  {title: 'Enviar localização', method: 'POST', path: '/message/sendLocation/{instance}', about: 'name e address são obrigatórios.', body: {number: EXAMPLE_NUMBER, name: 'Nossa loja', address: 'Av. Paulista, 1000', latitude: -23.561414, longitude: -46.655881}},
+  {title: 'Enviar contato', method: 'POST', path: '/message/sendContact/{instance}', about: 'Aceita um ou mais contatos.', body: {number: EXAMPLE_NUMBER, contact: [{fullName: 'Maria Souza', phoneNumber: '+5511988887777', wuid: '5511988887777', organization: 'Empresa'}]}},
+  {title: 'Enviar figurinha', method: 'POST', path: '/message/sendSticker/{instance}', about: 'sticker pode ser URL ou base64.', body: {number: EXAMPLE_NUMBER, sticker: 'https://exemplo.com/figurinha.png'}},
+  {title: 'Enviar vídeo redondo', method: 'POST', path: '/message/sendPtv/{instance}', about: 'video pode ser URL ou base64 (MP4).', body: {number: EXAMPLE_NUMBER, video: 'https://exemplo.com/video.mp4'}},
+  {title: 'Reagir a uma mensagem', method: 'POST', path: '/message/sendReaction/{instance}', about: 'reaction vazio remove a reação.', body: {key: {id: 'ID_DA_MENSAGEM', remoteJid: EXAMPLE_NUMBER + '@s.whatsapp.net', fromMe: false}, reaction: '👍'}},
   {title: 'Verificar se o número tem WhatsApp', method: 'POST', path: '/chat/whatsappNumbers/{instance}', about: 'Retorna exists e jid para cada número.', body: {numbers: [EXAMPLE_NUMBER]}},
   {title: 'Buscar mensagens de uma conversa', method: 'POST', path: '/chat/findMessages/{instance}', about: 'Filtra por remoteJid (número@s.whatsapp.net). Use page e offset para paginar.', body: {where: {key: {remoteJid: EXAMPLE_NUMBER + '@s.whatsapp.net'}}, page: 1, offset: 20}},
   {title: 'Estado da instância', method: 'GET', path: '/instance/connectionState/{instance}', about: 'instance.state: open (conectada), connecting ou close.'},
@@ -717,9 +673,8 @@ function buildPrompt() {
 function renderApi() {
   const instance = selectedInstance();
   renderCredentials(instance);
-  $('endpoints-common').replaceChildren(...ENDPOINTS.map(endpoint => renderEndpoint(endpoint, instance)));
   if (!$('ai-preview').hidden) $('ai-preview').textContent = buildPrompt();
-  if (!$('endpoints-all').hidden) renderCatalog();
+  renderCatalog();
 }
 $('ai-instance').onchange = renderApi;
 $('ai-include-token').onchange = () => { if (!$('ai-preview').hidden) $('ai-preview').textContent = buildPrompt(); };
@@ -736,14 +691,42 @@ $('ai-preview-toggle').onclick = () => {
   $('ai-preview-toggle').textContent = preview.hidden ? 'Ver texto' : 'Ocultar texto';
   $('ai-preview-toggle').setAttribute('aria-expanded', String(!preview.hidden));
 };
-function selectTab(all) {
-  $('tab-common').setAttribute('aria-selected', String(!all)); $('tab-all').setAttribute('aria-selected', String(all));
-  $('endpoints-common').hidden = all; $('endpoints-all').hidden = !all;
-  if (all) renderCatalog();
-}
-$('tab-common').onclick = () => selectTab(false);
-$('tab-all').onclick = () => selectTab(true);
+let catalogKey = '';
 $('endpoint-search').oninput = () => renderCatalog();
+$('endpoint-category').onchange = () => renderCatalog();
+/* ---------- Endpoint catalog, grouped by function ---------- */
+const CATEGORIES = [
+  ['instance', 'Instância', ['instance']],
+  ['message', 'Mensagens', ['message']],
+  ['chat', 'Conversas, contatos e perfil', ['chat']],
+  ['group', 'Grupos', ['group']],
+  ['settings', 'Comportamento e proxy', ['settings', 'proxy']],
+  ['events', 'Webhook e eventos', ['webhook', 'websocket', 'rabbitmq', 'sqs', 'nats', 'pusher', 'kafka']],
+  ['label', 'Etiquetas e ligações', ['label', 'call']],
+  ['business', 'WhatsApp Business', ['business', 'template']],
+  ['chatwoot', 'Chatwoot', ['chatwoot']],
+  ['bots', 'Chatbots e IA', ['typebot', 'openai', 'dify', 'flowise', 'n8n', 'evoai', 'evolutionBot']],
+  ['storage', 'Arquivos (S3)', ['s3']],
+  ['system', 'Sistema e avançado', []],
+];
+const PROVIDERS = {webhook: 'Webhook', websocket: 'WebSocket', rabbitmq: 'RabbitMQ', sqs: 'SQS', nats: 'NATS', pusher: 'Pusher', kafka: 'Kafka', proxy: 'proxy', settings: 'comportamento', chatwoot: 'Chatwoot', typebot: 'Typebot', openai: 'OpenAI', dify: 'Dify', flowise: 'Flowise', n8n: 'n8n', evoai: 'EvoAI', evolutionBot: 'Evolution Bot'};
+const GENERIC_TITLES = {set: 'Salvar configuração', find: 'Consultar configuração', create: 'Criar bot', fetch: 'Consultar bot', update: 'Atualizar bot', delete: 'Excluir bot', settings: 'Salvar ajustes padrão', fetchSettings: 'Consultar ajustes padrão', changeStatus: 'Mudar status da conversa', fetchSessions: 'Listar sessões', ignoreJid: 'Ignorar um contato', webhook: 'Receber webhook', start: 'Iniciar fluxo', creds: 'Credenciais', getModels: 'Listar modelos'};
+const TITLES = {
+  'instance/create': 'Criar instância', 'instance/fetchInstances': 'Listar instâncias', 'instance/connect': 'Gerar QR code', 'instance/connectionState': 'Estado da conexão', 'instance/restart': 'Reiniciar', 'instance/logout': 'Desconectar WhatsApp', 'instance/delete': 'Excluir instância', 'instance/setPresence': 'Definir presença (online/offline)',
+  'message/sendText': 'Enviar texto', 'message/sendMedia': 'Enviar imagem, vídeo ou documento', 'message/sendWhatsAppAudio': 'Enviar áudio de voz', 'message/sendSticker': 'Enviar figurinha', 'message/sendPtv': 'Enviar vídeo redondo', 'message/sendButtons': 'Enviar botões', 'message/sendList': 'Enviar lista', 'message/sendCarousel': 'Enviar carrossel', 'message/sendPoll': 'Enviar enquete', 'message/sendLocation': 'Enviar localização', 'message/sendContact': 'Enviar contato', 'message/sendReaction': 'Reagir a uma mensagem', 'message/sendStatus': 'Publicar status', 'message/sendTemplate': 'Enviar modelo (API oficial)',
+  'chat/whatsappNumbers': 'Verificar se o número tem WhatsApp', 'chat/findMessages': 'Buscar mensagens', 'chat/findChats': 'Listar conversas', 'chat/findChatByRemoteJid': 'Consultar uma conversa', 'chat/findContacts': 'Listar contatos', 'chat/findChannels': 'Listar canais', 'chat/findStatusMessage': 'Buscar status de entrega', 'chat/markMessageAsRead': 'Marcar como lida', 'chat/markMessageAsPlayed': 'Marcar áudio como ouvido', 'chat/markChatUnread': 'Marcar conversa como não lida', 'chat/archiveChat': 'Arquivar conversa', 'chat/deleteMessageForEveryone': 'Apagar mensagem para todos', 'chat/updateMessage': 'Editar mensagem', 'chat/sendPresence': 'Mostrar "digitando"', 'chat/updateBlockStatus': 'Bloquear ou desbloquear contato', 'chat/getBase64FromMediaMessage': 'Baixar mídia em base64', 'chat/getPollVote': 'Consultar votos da enquete', 'chat/fetchProfile': 'Consultar perfil', 'chat/fetchBusinessProfile': 'Consultar perfil comercial', 'chat/fetchProfilePictureUrl': 'Foto de um contato', 'chat/updateProfileName': 'Mudar nome do perfil', 'chat/updateProfileStatus': 'Mudar recado do perfil', 'chat/updateProfilePicture': 'Mudar foto do perfil', 'chat/removeProfilePicture': 'Remover foto do perfil', 'chat/fetchPrivacySettings': 'Consultar privacidade', 'chat/updatePrivacySettings': 'Mudar privacidade',
+  'group/create': 'Criar grupo', 'group/fetchAllGroups': 'Listar grupos', 'group/findGroupInfos': 'Consultar grupo', 'group/participants': 'Listar participantes', 'group/updateParticipant': 'Adicionar, remover ou promover participantes', 'group/updateGroupSubject': 'Mudar nome do grupo', 'group/updateGroupDescription': 'Mudar descrição', 'group/updateGroupPicture': 'Mudar foto', 'group/updateSetting': 'Mudar permissões do grupo', 'group/updateMemberAddMode': 'Definir quem adiciona membros', 'group/toggleEphemeral': 'Mensagens temporárias', 'group/inviteCode': 'Obter link de convite', 'group/revokeInviteCode': 'Revogar link de convite', 'group/inviteInfo': 'Consultar convite', 'group/acceptInviteCode': 'Entrar pelo convite', 'group/sendInvite': 'Enviar convite', 'group/leaveGroup': 'Sair do grupo',
+  'label/findLabels': 'Listar etiquetas', 'label/handleLabel': 'Aplicar ou remover etiqueta', 'call/offer': 'Fazer ligação',
+  'business/getCatalog': 'Consultar catálogo', 'business/getCollections': 'Consultar coleções', 'template/create': 'Criar modelo', 'template/find': 'Listar modelos', 'template/edit': 'Editar modelo', 'template/delete': 'Excluir modelo',
+  's3/getMedia': 'Listar arquivos', 's3/getMediaUrl': 'Obter link de um arquivo',
+};
+const categoryOf = tag => (CATEGORIES.find(([, , tags]) => tags.includes(tag)) || CATEGORIES[CATEGORIES.length - 1])[0];
+function endpointTitle(path) {
+  const [tag, action = tag] = path.split('/').filter(part => part && !part.startsWith('{'));
+  if (TITLES[tag + '/' + action]) return TITLES[tag + '/' + action];
+  if (PROVIDERS[tag] && GENERIC_TITLES[action]) return GENERIC_TITLES[action] + ' (' + PROVIDERS[tag] + ')';
+  return path.split('/').filter(part => part && !part.startsWith('{')).join(' / ');
+}
 function loadOpenapi() {
   openapiPromise ||= fetch('/docs/openapi.json', {cache: 'no-store', signal: AbortSignal.timeout(20000)})
     .then(response => { if (!response.ok) throw Error('HTTP ' + response.status); return response.json(); })
@@ -776,36 +759,59 @@ function exampleFrom(schema, depth = 0) {
 async function renderCatalog() {
   const target = $('endpoint-catalog');
   if (!openapi) {
-    target.replaceChildren(node('p', 'Carregando a lista completa…', 'catalog-note'));
-    try { await loadOpenapi(); } catch { target.replaceChildren(node('p', 'Não foi possível carregar /docs/openapi.json. Abra a documentação interativa para ver todos os endpoints.', 'catalog-note')); return; }
+    target.replaceChildren(node('p', 'Carregando os endpoints…', 'catalog-note'));
+    try { await loadOpenapi(); } catch { target.replaceChildren(node('p', 'Não foi possível carregar /docs/openapi.json. Abra a documentação interativa para ver os endpoints.', 'catalog-note')); return; }
   }
-  const instance = selectedInstance(); const query = $('endpoint-search').value.trim().toLowerCase();
-  const groups = new Map();
+  const instance = selectedInstance(); const query = $('endpoint-search').value.trim().toLocaleLowerCase('pt-BR');
+  const picker = $('endpoint-category'); const chosen = picker.value;
+  // The instance list refreshes periodically: keep what the person opened unless something changed.
+  const key = JSON.stringify([instance?.name, query, chosen]);
+  if (key === catalogKey && target.querySelector('.category')) return;
+  catalogKey = key;
+  const groups = new Map(CATEGORIES.map(([id]) => [id, []]));
+  let total = 0;
   for (const [path, operations] of Object.entries(openapi.paths || {})) {
     if (path.startsWith('/console/') || path === '/') continue;
     for (const [method, operation] of Object.entries(operations)) {
       if (!['get', 'post', 'put', 'patch', 'delete'].includes(method)) continue;
-      if (query && !(method + ' ' + path).toLowerCase().includes(query)) continue;
-      const tag = operation.tags?.[0] || 'outros';
-      if (!groups.has(tag)) groups.set(tag, []);
-      groups.get(tag).push({method: method.toUpperCase(), path, operation});
-    }
-  }
-  const fragment = document.createDocumentFragment(); let total = 0;
-  for (const [tag, operations] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
-    fragment.append(node('div', tag + ' (' + operations.length + ')', 'group-title'));
-    for (const {method, path, operation} of operations) {
       total++;
-      const schema = resolveRef(operation.requestBody?.content?.['application/json']?.schema);
-      const example = schema && Object.keys(schema.properties || {}).length ? exampleFrom(schema) : undefined;
-      const guarded = Array.isArray(operation.security) && operation.security.length > 0;
-      const global = guarded && !path.includes('{instanceName}');
-      const name = path.split('/').filter(part => part && !part.startsWith('{')).pop() || path;
-      fragment.append(renderEndpoint({title: name, method, path, global, body: example,
-        about: guarded ? (global ? 'Rota sem instância no caminho: use a chave global.' : 'Autentique com o token da instância.') : 'Rota pública, sem autenticação.'}, instance));
+      const category = categoryOf(path.split('/')[1]);
+      const curated = ENDPOINTS.find(item => item.method === method.toUpperCase() && item.path.replace('{instance}', '{instanceName}') === path);
+      const title = curated?.title || endpointTitle(path);
+      const label = CATEGORIES.find(([id]) => id === category)[1];
+      if (query && ![method, path, title, label].join(' ').toLocaleLowerCase('pt-BR').includes(query)) continue;
+      groups.get(category).push({method: method.toUpperCase(), path, operation, curated, title});
     }
   }
-  target.replaceChildren(total ? fragment : node('p', 'Nenhum endpoint encontrado para "' + query + '".', 'catalog-note'));
+  if (picker.options.length === 1) for (const [id, label] of CATEGORIES) if (groups.get(id).length) picker.append(new Option(label, id));
+  $('endpoint-count').textContent = total + ' endpoints, separados por função.';
+  const fragment = document.createDocumentFragment();
+  for (const [id, label] of CATEGORIES) {
+    const entries = groups.get(id);
+    if (!entries.length || (chosen && chosen !== id)) continue;
+    entries.sort((a, b) => Number(!a.curated) - Number(!b.curated) || a.title.localeCompare(b.title, 'pt-BR'));
+    const section = node('details', undefined, 'category');
+    const summary = node('summary'); summary.append(node('strong', label), node('span', String(entries.length), 'count'), icon('chevron-down'));
+    const list = node('div', undefined, 'category-list');
+    section.append(summary, list);
+    // Rows are built when the category is first opened.
+    const fill = () => {
+      if (list.childElementCount) return;
+      for (const {method, path, operation, curated, title} of entries) {
+        if (curated) { list.append(renderEndpoint(curated, instance)); continue; }
+        const schema = resolveRef(operation.requestBody?.content?.['application/json']?.schema);
+        const example = schema && Object.keys(schema.properties || {}).length ? exampleFrom(schema) : undefined;
+        const guarded = Array.isArray(operation.security) && operation.security.length > 0;
+        const global = guarded && !path.includes('{instanceName}');
+        list.append(renderEndpoint({title, method, path, global, body: example,
+          about: guarded ? (global ? 'Rota sem instância no caminho: use a chave global.' : 'Autentique com o token da instância.') : 'Rota pública, sem autenticação.'}, instance));
+      }
+    };
+    section.addEventListener('toggle', () => { if (section.open) fill(); });
+    if (query || chosen) { section.open = true; fill(); }
+    fragment.append(section);
+  }
+  target.replaceChildren(fragment.childElementCount ? fragment : node('p', 'Nenhum endpoint encontrado para "' + query + '".', 'catalog-note'));
 }
 
 /* ---------- Webhook & events ---------- */
@@ -906,5 +912,5 @@ fetch('/manager/assets/version.txt', {cache: 'no-store'})
     $('sidebar-version').textContent = 'Versão ' + version;
   })
   .catch(() => {});
-setMessageKind('sendText');
+initSend();
 initializeAccount();

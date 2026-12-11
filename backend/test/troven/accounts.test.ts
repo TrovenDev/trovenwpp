@@ -28,6 +28,7 @@ test('persistent team sessions, first-admin setup, CSRF, permissions and revocat
   rest.get('/settings/find/:name', (_req, res) => res.json({ rejectCall: false }));
   rest.get('/proxy/find/:name', (_req, res) => res.json({ enabled: false }));
   rest.get('/chatwoot/find/:name', (_req, res) => res.json({ enabled: false }));
+  rest.post('/message/:kind/:name', (req, res) => res.json({ size: String(req.body?.media || '').length }));
   const app = express();
   app.use(
     '/console',
@@ -109,6 +110,13 @@ test('persistent team sessions, first-admin setup, CSRF, permissions and revocat
   assert.equal(memberInstances.data[0].Proxy, undefined);
   assert.equal(memberInstances.data[0].Chatwoot, undefined);
   assert.equal((await call('/api/settings/find/Shared', 'GET', undefined, memberCookie)).status, 200);
+  for (const kind of ['sendText', 'sendMedia', 'sendButtons', 'sendList', 'sendCarousel', 'sendPoll', 'sendReaction'])
+    assert.equal((await call('/api/message/' + kind + '/Shared', 'POST', {}, memberCookie)).status, 200, kind);
+  assert.equal((await call('/api/message/sendTemplate/Shared', 'POST', {}, memberCookie)).status, 404);
+  // Only file routes accept payloads above 1 MB.
+  const file = { media: 'A'.repeat(2 * 1024 * 1024) };
+  assert.equal((await call('/api/message/sendMedia/Shared', 'POST', file, memberCookie)).data.size, file.media.length);
+  assert.equal((await call('/api/message/sendText/Shared', 'POST', file, memberCookie)).status, 413);
   for (const path of ['/api/proxy/find/Shared', '/api/chatwoot/find/Shared']) {
     assert.equal((await call(path, 'GET', undefined, memberCookie)).status, 403);
     assert.equal((await call(path, 'GET', undefined, ownerCookie)).status, 200);
