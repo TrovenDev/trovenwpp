@@ -1,8 +1,8 @@
 {
   "trovenRelease": "0.3",
-  "image": "ghcr.io/trovendev/trovenwpp@sha256:3271cfb0e1ce8c93c40902d9fc516fa9ede938d7946800d298f1bc1e40d4dab2",
-  "sourceCommit": "d7fdbde0a46351029871a70c16d8473888d588b0",
-  "workflow": "https://github.com/TrovenDev/trovenwpp/actions/runs/48800117206",
+  "image": "ghcr.io/trovendev/trovenwpp@sha256:87a03354b9eccde57be38a5595b621b3b9247a39d8e03bb1a20893a2b994c168",
+  "sourceCommit": "d5149872093be2b5ba540c8050e58c0e24bf73a2",
+  "workflow": "https://github.com/TrovenDev/trovenwpp/actions/runs/48802915483",
   "buildConclusion": "success",
   "anonymousManifestAccessVerified": true,
   "evolution": "2.4.0-rc2",
@@ -16,7 +16,8 @@
   "isolatedFreshDatabaseSmoke": "passed: migrations, startup, API auth, UI, docs, instance lifecycle, webhooks, MCP, first administrator, member permissions, account disable, session persistence after actual container restart and logout revocation",
   "vpsDeploymentPerformed": false,
   "liveWhatsAppValidation": "pending",
-  "previousImage": "ghcr.io/trovendev/trovenwpp@sha256:b9223cc890cf8636215a10c4bfb3043d011afbecd0b23f9add2812f73bc3f25b",
+  "previousImage": "ghcr.io/trovendev/trovenwpp@sha256:3271cfb0e1ce8c93c40902d9fc516fa9ede938d7946800d298f1bc1e40d4dab2",
   "sessionRestartPersistenceVerified": true,
-  "databaseChange": "additive TrovenBootstrap/TrovenUser/TrovenSession tables; PostgreSQL runtime verified; MySQL migration supplied"
+  "databaseChange": "additive TrovenBootstrap/TrovenUser/TrovenSession tables; PostgreSQL runtime verified; MySQL migration supplied",
+  "consoleSessionLoading": "verified: initial HTML hides login; loading state until session resolves; authenticated reload goes directly to workspace; network failure offers retry"
 }
