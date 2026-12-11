@@ -1,0 +1,18 @@
+TROVEN WPP - VERSOES
+
+No Environment do Dokploy:
+  TROVEN_VERSION=latest   ultima versao que passou nos testes (padrao)
+  TROVEN_VERSION=0.4.0    fica fixo nesta versao
+
+Atualizar: faca Deploy no Dokploy (o Compose sempre baixa a imagem).
+Voltar atras: troque TROVEN_VERSION para o numero anterior e faca Deploy.
+Antes de voltar, confira se a versao antiga e compativel com o banco atual.
+
+Publicar uma versao nova:
+  1. Altere o arquivo VERSION (formato X.Y.Z).
+  2. Commit e push no main.
+  3. O GitHub testa e publica latest e X.Y.Z. Um numero ja publicado nunca e sobrescrito;
+     push sem mudar VERSION atualiza somente latest.
+
+A versao em uso aparece no painel, em Configuracoes.
+Este arquivo substitui as instrucoes antigas de fixar a imagem por digest.
