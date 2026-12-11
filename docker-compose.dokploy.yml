@@ -5,6 +5,9 @@ services:
       context: https://github.com/TrovenDev/trovenwpp.git#main
       dockerfile: Dockerfile
     restart: unless-stopped
+    # Runtime protection for the shared 4 GB VPS; does not limit image builds.
+    mem_limit: 768m
+    cpus: 1.0
     depends_on:
       evolution-postgres:
         condition: service_healthy
@@ -15,6 +18,7 @@ services:
     volumes:
       - troven-instances:/evolution/instances
     environment:
+      NODE_OPTIONS: --max-old-space-size=512
       SERVER_URL: ${SERVER_URL:-https://wpp.troven.com.br}
       SERVER_TYPE: http
       SERVER_PORT: "8080"
@@ -51,6 +55,8 @@ services:
   evolution-postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    mem_limit: 384m
+    cpus: 0.5
     volumes:
       - troven-postgres-data:/var/lib/postgresql/data
     environment:
@@ -65,7 +71,10 @@ services:
   evolution-redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: [redis-server, --appendonly, "yes"]
+    mem_limit: 128m
+    cpus: 0.25
+    # Preserve sessions: reject writes at capacity instead of evicting keys.
+    command: [redis-server, --appendonly, "yes", --maxmemory, 80mb, --maxmemory-policy, noeviction]
     volumes:
       - troven-redis-data:/data
     healthcheck:

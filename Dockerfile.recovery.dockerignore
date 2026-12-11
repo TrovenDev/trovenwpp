@@ -1,0 +1,6 @@
+*
+!Dockerfile.recovery
+!troven/
+!troven/apply.cjs
+!console/
+!console/**

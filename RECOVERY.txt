@@ -1,0 +1,21 @@
+TrovenWPP resource containment and optional recovery — not deployed
+
+Confirmed host sizing: 3 vCPU, 4 GB RAM; user reports failure after deployment. Runtime exhaustion is a stronger avenue to check than build-only memory, but remains unconfirmed without Monitoring/logs/OOM evidence. The public /manager/ endpoint responded HTTP 200 during investigation; that does not establish Dokploy health.
+
+Compose caps API at 768 MiB/1 CPU with Node heap 512 MiB; PostgreSQL at 384 MiB/0.5 CPU; Redis at 128 MiB/0.25 CPU. Total configured container memory ceilings: 1280 MiB (1.25 GiB). These are provisional containment settings, not measured requirements or a guaranteed fix. Other VPS services and host processes are outside these limits. Redis maxmemory is 80 MB with noeviction, so writes fail explicitly at capacity instead of dropping session keys. Redis memory overhead/AOF and API native memory still count toward container limits; hitting limits can cause failures/restarts. Monitor after any agreed deployment and tune from measurements.
+
+Volumes, credentials, application data-saving flags and service identities are unchanged. The user confirmed Auto Deploy disabled and authorized publication to main on 2026-12-11. Publication does not apply limits to running containers; a separate agreed deployment is required. Do not deploy while the host is unstable. Runtime limits do not protect against source compilation during a future deployment.
+
+Immediate panel action: cancel the Troven build (Kill Build in Deployments when available), disable Auto Deploy and wait for host resources to settle. If the failure happens after startup instead, stop only the new Troven stack. Preserve all volumes; do not delete the project or restart unrelated services.
+
+Current source build runs npm ci, Prisma generation and tsc/tsup on the Dokploy VPS. NODE_OPTIONS sets a 2048 MB JavaScript heap ceiling for compilation, not a total memory limit. The preceding deployed Compose had no explicit runtime CPU/memory limits. Resource exhaustion is a hypothesis, not a confirmed diagnosis. Obtain RAM, disk/CPU/memory monitoring, the failing stage and final deployment log. Exit 137 by itself does not prove OOM; host/container evidence is needed.
+
+Dockerfile.recovery is an optional low-compilation recovery candidate. It uses the immutable public rc2 runtime, applies the same status ACK patch and copies the original Troven console. No npm install, Prisma generation or source compilation occurs during this image build. Download/storage pressure and runtime resource use still exist; the image has not been built here.
+
+It keeps Evolution 2.4.0-rc2 and Baileys 7.0.0-rc.9. It does NOT include backend/src changes (such as root browser redirect and console-specific headers). Access the original Troven console at /manager/. Backend source remains in the repository for maintained releases built on GitHub Actions or another build host later.
+
+After Auto Deploy is confirmed disabled and the recovery candidate is reviewed, change only the new Troven service build.dockerfile from Dockerfile to Dockerfile.recovery in its existing Compose. Keep context, Environment, domain, service names and all volume definitions unchanged. Do not create a new Compose project or reuse old Evolution credentials/sessions. A panel Deploy may rebuild and start services, so do not use it merely to test a build on an unstable host.
+
+Do not apply arbitrary memory limits before sizing the VPS. Runtime limits do not automatically cap BuildKit compilation. A proper source release should be built outside the production VPS and deployed by immutable image digest.
+
+Validation: both YAML files parse; a structural comparison against the previous revision confirms only intended runtime limits, Node heap and Redis command changes. Patch regression tests pass. No Docker engine is available here, so Compose engine validation, image build and actual resource behavior remain unverified. No VPS access, stop, build or deploy was performed.

@@ -1,5 +1,7 @@
 TROVEN WPP — MAIN BRANCH
 
+2026-12-11 resource containment: the Compose now caps API/PostgreSQL/Redis at 768/384/128 MiB and 1/0.5/0.25 CPU respectively. Node runtime heap is 512 MiB; Redis uses 80 MB maxmemory and noeviction. These settings only take effect after containers are recreated by a separate deployment. They do not cap image build memory or establish the cause of the reported Dokploy outage. Keep Auto Deploy disabled during investigation. See RECOVERY.txt for validation limits and the optional Dockerfile.recovery; the default Dockerfile still builds maintained backend source.
+
 Use repository TrovenDev/trovenwpp, branch main, Compose path ./docker-compose.yml. Keep the existing TrovenWPP Environment, volumes and domain wpp.troven.com.br (evolution-api port 8080). Read SOURCE.txt for source layout, verification and limitations.
 
 Main now builds the backend from source and serves the original Troven console. Full Docker/startup/live WhatsApp validation is pending. Auto Deploy, if enabled, can deploy on push; use panel logs to verify any deployment. To roll back, use previously tested commit 8636e2c/image, preserving volumes and checking schema compatibility.
