@@ -157,6 +157,7 @@ async function busy(target, action, errorTarget) {
   } finally { target.disabled = false; target.replaceChildren(...content); }
 }
 const isAdmin = () => ['owner', 'admin'].includes(currentUser?.role);
+const wait = ms => new Promise(resolve => setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
 
 /* ---------- Navigation ---------- */
 // Routes: #instances, #instance/<name>/<tab>, #messages, #api, #team, #settings
@@ -477,6 +478,7 @@ function setLoginMode(setup) {
 }
 async function enterWorkspace(user) {
   currentUser = user; await loadInstances();
+  if (!$('login').hidden) { $('login').classList.add('leaving'); await wait(280); $('login').classList.remove('leaving'); }
   $('session-loading').hidden = true; $('login').hidden = true; $('workspace').hidden = false; $('login-password').value = ''; $('setup-key').value = '';
   $('account-name').textContent = user.name; $('account-role').textContent = roleLabels[user.role] || user.role;
   $('account-avatar').textContent = initials(user.name);
@@ -502,12 +504,15 @@ async function initializeAccount() {
   $('login').hidden = true; $('workspace').hidden = true; $('session-loading').hidden = false;
   $('session-loading').setAttribute('aria-busy', 'true');
   $('session-loading-label').hidden = false; $('session-loading-error').hidden = true; $('session-loading-retry').hidden = true;
+  // Long enough for the opening animation to read, even when the server answers instantly.
+  const opening = wait(750);
   try {
     let user;
     try { user = (await accountRequest('/me')).user; }
     catch (error) { if (error.status !== 401) throw error; }
-    if (user) { await enterWorkspace(user); return; }
+    if (user) { await opening; await enterWorkspace(user); return; }
     const status = await accountRequest('/status');
+    await opening;
     setLoginMode(status.setupRequired);
     $('session-loading').hidden = true; $('login').hidden = false;
   } catch {
@@ -892,5 +897,9 @@ $('create-form').onsubmit = event => {
 };
 
 hydrateIcons();
+fetch('/manager/assets/version.txt', {cache: 'no-store'})
+  .then(response => response.ok ? response.text() : '')
+  .then(text => { if (/^\d+\.\d+\.\d+$/.test(text.trim())) $('app-version').textContent = text.trim(); })
+  .catch(() => {});
 setMessageKind('sendText');
 initializeAccount();

@@ -1,5 +1,6 @@
 *
 !Dockerfile
+!VERSION
 !NOTICE-TROVEN.txt
 !backend/
 !backend/**

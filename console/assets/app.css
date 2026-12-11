@@ -356,6 +356,7 @@ dialog[open] { animation: rise .18s ease-out; }
   .login { grid-template-columns: 1fr; }
   .login-art { padding: var(--s5); gap: var(--s4); }
   .login-art h1 { font-size: 26px; }
+  .sidebar { animation-name: from-top; }
   .login-art p { font-size: var(--fs-md); }
   .login-illustration { display: none; }
   .login-panel { padding: var(--s6) var(--s5); place-items: start center; }
@@ -396,6 +397,56 @@ dialog[open] { animation: rise .18s ease-out; }
   .dialog-head, .dialog-body, .dialog-foot { padding-left: var(--s4); padding-right: var(--s4); }
   .toast { left: var(--s4); right: var(--s4); bottom: var(--s4); max-width: none; }
 }
+/* ---------- Motion ----------
+   CSS animations replay whenever a [hidden] element is shown again, so page and tab
+   transitions need no JavaScript. Fill mode "backwards" leaves no transform behind. */
+:root { --ease: cubic-bezier(.2, .8, .2, 1); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes enter { from { opacity: 0; transform: translateY(14px); } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-100%); } }
+@keyframes from-top { from { opacity: 0; transform: translateY(-16px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.82); } }
+@keyframes float { 50% { transform: translateY(-10px); } }
+
+/* Opening the site */
+.session-loading > img { animation: pop .6s var(--ease) backwards; }
+.session-loading > .icon + p, .session-loading > .icon { animation: fade .4s .25s backwards; }
+.session-loading > .icon.spin { animation: spin 1s linear infinite, fade .4s .25s backwards; }
+
+/* Login screen */
+.login-art { animation: fade .45s backwards; }
+.login-art > *, .login-form > * { animation: enter .55s var(--ease) backwards; }
+.login-art > :nth-child(2) { animation-delay: .1s; }
+.login-art > :nth-child(3) { animation: enter .6s .22s var(--ease) backwards, float 6s .9s ease-in-out infinite; }
+.login-form > :nth-child(1) { animation-delay: .08s; }
+.login-form > :nth-child(2) { animation-delay: .12s; }
+.login-form > :nth-child(n+3) { animation-delay: .17s; }
+.login-form > :nth-child(n+5) { animation-delay: .23s; }
+.login-form > :nth-child(n+7) { animation-delay: .29s; }
+
+/* Signing in: the login screen leaves, then the panel assembles */
+.login { transition: opacity .28s, transform .28s var(--ease); }
+.login.leaving { opacity: 0; transform: scale(1.03); pointer-events: none; }
+.sidebar { animation: from-left .45s var(--ease) backwards; }
+.nav button { animation: enter .4s var(--ease) backwards; }
+.nav button:nth-child(1) { animation-delay: .12s; }
+.nav button:nth-child(2) { animation-delay: .16s; }
+.nav button:nth-child(3) { animation-delay: .2s; }
+.nav button:nth-child(4) { animation-delay: .24s; }
+.nav button:nth-child(5) { animation-delay: .28s; }
+
+/* Page transitions: blocks of the incoming page arrive in reading order */
+.view > * { animation: enter .38s var(--ease) backwards; }
+.view > :nth-child(2) { animation-delay: .05s; }
+.view > :nth-child(3) { animation-delay: .1s; }
+.view > :nth-child(n+4) { animation-delay: .15s; }
+
+/* Tabs, expanding sections and feedback */
+[data-panel], #endpoints-common, #endpoints-all { animation: enter .28s var(--ease) backwards; }
+.endpoint-body, .ai-preview { animation: enter .22s var(--ease) backwards; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.row { transition: background-color .15s; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

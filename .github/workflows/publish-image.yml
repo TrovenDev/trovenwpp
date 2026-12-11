@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - Dockerfile
+      - VERSION
       - .dockerignore
       - NOTICE-TROVEN.txt
       - backend/**
@@ -29,6 +30,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Read release version
+        id: version
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::VERSION must be X.Y.Z"; exit 1; }
+          echo "value=$version" >> "$GITHUB_OUTPUT"
       - name: Check console and status ACK regression
         run: |
           node --check console/assets/app.js
@@ -67,12 +74,12 @@ jobs:
           file: ./Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/trovendev/trovenwpp:main
-            ghcr.io/trovendev/trovenwpp:sha-${{ github.sha }}
+          # Only the commit tag here; latest and version tags move after the smoke test.
+          tags: ghcr.io/trovendev/trovenwpp:sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/TrovenDev/trovenwpp
             org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.value }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Record exact release reference
@@ -100,3 +107,19 @@ jobs:
         env:
           TROVEN_SMOKE_IMAGE: ghcr.io/trovendev/trovenwpp@${{ steps.publish.outputs.digest }}
         run: docker compose -p troven-ci -f .github/troven-smoke.compose.yml down --volumes --remove-orphans
+      - name: Publish latest and version tags
+        if: github.ref == 'refs/heads/main'
+        env:
+          IMAGE: ghcr.io/trovendev/trovenwpp
+          DIGEST: ${{ steps.publish.outputs.digest }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          tags=(-t "$IMAGE:latest" -t "$IMAGE:main")
+          # A version number is published once and never overwritten.
+          if docker buildx imagetools inspect "$IMAGE:$VERSION" > /dev/null 2>&1; then
+            echo "::notice::$VERSION already exists; only latest was updated. Change VERSION to publish a new number."
+          else
+            tags+=(-t "$IMAGE:$VERSION")
+          fi
+          docker buildx imagetools create "${tags[@]}" "$IMAGE@$DIGEST"
+          echo "Published: ${tags[*]}" >> "$GITHUB_STEP_SUMMARY"

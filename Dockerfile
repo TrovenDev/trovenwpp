@@ -32,7 +32,8 @@ COPY NOTICE-TROVEN.txt ./NOTICE-TROVEN.txt
 COPY --from=builder /opt/troven/ /opt/troven/
 # Original Troven UI, authored independently of upstream compiled manager.
 COPY console/ ./manager/dist/
+COPY VERSION ./manager/dist/assets/version.txt
 RUN chmod +x ./Docker/scripts/*.sh && sed -i 's/\r$//' ./Docker/scripts/*.sh
 EXPOSE 8080
-LABEL org.opencontainers.image.title="Troven WPP" troven.release="0.3.0" troven.evolution="2.4.0-rc2" troven.baileys="7.0.0-rc.9"
+LABEL org.opencontainers.image.title="Troven WPP" troven.evolution="2.4.0-rc2" troven.baileys="7.0.0-rc.9"
 ENTRYPOINT ["/bin/bash", "-c", ". ./Docker/scripts/deploy_database.sh && npm run start:prod"]
