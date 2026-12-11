@@ -31,6 +31,13 @@ export function buildTrovenMcpRouter({ apiBase, fetcher = fetch }: { apiBase: st
       active--;
     });
     const server = new McpServer({ name: 'troven-wpp', version: '0.2.0' });
+    // Keep dual Zod v3/v4 SDK generics at this boundary. Runtime schemas and protocol tests
+    // validate the tool contracts without repeatedly expanding SDK overloads in the full API build.
+    const registerTool = server.registerTool.bind(server) as (
+      name: string,
+      config: Record<string, unknown>,
+      handler: (...args: any[]) => any,
+    ) => void;
     async function call(method: string, path: string, body?: unknown) {
       const url = new URL(path, base);
       if (
@@ -93,12 +100,12 @@ export function buildTrovenMcpRouter({ apiBase, fetcher = fetch }: { apiBase: st
         };
       }
     }
-    server.registerTool(
+    registerTool(
       'list_instances',
       { description: 'Listar conexões da instalação Troven.', annotations: { readOnlyHint: true } },
       () => call('GET', '/instance/fetchInstances'),
     );
-    server.registerTool(
+    registerTool(
       'create_instance',
       { description: 'Criar uma instância WhatsApp.', inputSchema: { instanceName: z.string().trim().min(1).max(60) } },
       ({ instanceName }) =>
@@ -108,7 +115,7 @@ export function buildTrovenMcpRouter({ apiBase, fetcher = fetch }: { apiBase: st
       ['connect_instance', 'connect'],
       ['connection_state', 'connectionState'],
     ] as const) {
-      server.registerTool(
+      registerTool(
         name,
         {
           description: action === 'connect' ? 'Obter QR e conectar instância.' : 'Consultar estado da conexão.',
@@ -118,7 +125,7 @@ export function buildTrovenMcpRouter({ apiBase, fetcher = fetch }: { apiBase: st
         ({ instanceName }) => call('GET', '/instance/' + action + '/' + encodeURIComponent(instanceName)),
       );
     }
-    server.registerTool(
+    registerTool(
       'send_text',
       {
         description: 'Enviar texto pelo WhatsApp. Produz uma mensagem real; não repetir automaticamente em timeout.',
@@ -127,7 +134,7 @@ export function buildTrovenMcpRouter({ apiBase, fetcher = fetch }: { apiBase: st
       ({ instanceName, number, text }) =>
         call('POST', '/message/sendText/' + encodeURIComponent(instanceName), { number, text }),
     );
-    server.registerTool(
+    registerTool(
       'set_webhook',
       {
         description: 'Configurar webhook de uma instância.',
@@ -142,7 +149,7 @@ export function buildTrovenMcpRouter({ apiBase, fetcher = fetch }: { apiBase: st
       },
       ({ instanceName, ...webhook }) => call('POST', '/webhook/set/' + encodeURIComponent(instanceName), { webhook }),
     );
-    server.registerTool(
+    registerTool(
       'get_webhook',
       {
         description: 'Consultar webhook de uma instância.',
@@ -151,7 +158,7 @@ export function buildTrovenMcpRouter({ apiBase, fetcher = fetch }: { apiBase: st
       },
       ({ instanceName }) => call('GET', '/webhook/find/' + encodeURIComponent(instanceName)),
     );
-    server.registerTool(
+    registerTool(
       'api_request',
       {
         description:
@@ -164,7 +171,7 @@ export function buildTrovenMcpRouter({ apiBase, fetcher = fetch }: { apiBase: st
       },
       ({ method, path, body }) => call(method, path, body),
     );
-    server.registerTool(
+    registerTool(
       'api_documentation',
       { description: 'Consultar especificação OpenAPI completa.', annotations: { readOnlyHint: true } },
       async () => ({ content: [{ type: 'text' as const, text: JSON.stringify(openapi) }] }),

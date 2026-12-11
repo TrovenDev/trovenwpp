@@ -12,7 +12,8 @@ RUN node /opt/troven/apply-source.cjs /evolution
 ARG DATABASE_PROVIDER=postgresql
 ENV DATABASE_PROVIDER=$DATABASE_PROVIDER
 RUN npm run db:generate
-RUN NODE_OPTIONS=--max-old-space-size=2048 npm run build
+# Source compilation runs on the GitHub build host, never inside the production Compose.
+RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
 
 FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
 RUN apk add --no-cache tzdata ffmpeg bash openssl
