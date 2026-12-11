@@ -1,0 +1,13 @@
+TrovenWPP — compile on GitHub, run on Dokploy
+
+The publish-image workflow builds the maintained backend source and Troven console on a GitHub-hosted runner and publishes the image to ghcr.io/trovendev/trovenwpp. The production VPS is not involved. The workflow does not call Dokploy or deploy any service. Auto Deploy remains disabled.
+
+Wait for Build Troven image to succeed in GitHub Actions before changing the panel. A workflow file or successful push is not evidence that an image exists. A build failure must be fixed from its logs. The first build may take longer, particularly arm64 emulation; this does not consume VPS CPU.
+
+Once the image exists, check package access: GHCR packages initially default to private, even if the repository is public. For anonymous image pulls, the package owner must explicitly choose public visibility in GitHub Packages. Otherwise configure ghcr.io in Dokploy Registries using an appropriate read:packages credential. Never paste a registry token into chat or commit it to the repository. No visibility change is made automatically by this workflow.
+
+docker-compose.image.yml is the image-only alternative. It retains the same service names, Environment references, resource limits and named volumes. It has no build section. Use it in the existing NEW TrovenWPP Compose service, not a second project. Before an agreed deployment, pin its image to the ghcr.io/trovendev/trovenwpp@sha256:... reference from the successful workflow summary. Do not use it before the image is built and pull access works. Save the previous Compose/image reference and back up the new stack before replacing it.
+
+Panel plan after review/agreement: keep repository TrovenDev/trovenwpp and main; switch Compose path to ./docker-compose.image.yml; keep Environment and domain untouched. Review the effective Compose command: the image-only file must not be supplemented with an inline build section or an old source-build file. A generic --build flag has nothing to build when there are no build sections. Deploy then pulls the image and recreates the service; it does not npm install or tsc on the VPS. Existing entrypoint still runs its database migrations and Prisma generation at startup, which consume resources inside the API container limit.
+
+The CPU screenshot shows approximately 2.8 CPU cores used if its scale is 100% per vCPU. It does not identify which process/container was responsible. Runtime resource ceilings total 1.75 CPU and 1280 MiB for this stack once applied; builds and other host services are outside these limits. Preserve Monitoring and container logs to distinguish build load, startup, persistent runtime load and unrelated services. No diagnosis of OOM or CPU-caused outage is confirmed solely by the screenshot.

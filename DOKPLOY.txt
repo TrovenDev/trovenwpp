@@ -1,5 +1,7 @@
 TROVEN WPP — MAIN BRANCH
 
+OFF-VPS BUILD OPTION: see IMAGE-DEPLOY.txt. GitHub Actions builds and publishes the image; docker-compose.image.yml runs it without a source build. Wait for the first successful build and registry access check before switching the panel to that file. The existing docker-compose.yml still builds on the VPS and is not changed automatically by adding this alternative.
+
 2026-12-11 resource containment: the Compose now caps API/PostgreSQL/Redis at 768/384/128 MiB and 1/0.5/0.25 CPU respectively. Node runtime heap is 512 MiB; Redis uses 80 MB maxmemory and noeviction. These settings only take effect after containers are recreated by a separate deployment. They do not cap image build memory or establish the cause of the reported Dokploy outage. Keep Auto Deploy disabled during investigation. See RECOVERY.txt for validation limits and the optional Dockerfile.recovery; the default Dockerfile still builds maintained backend source.
 
 Use repository TrovenDev/trovenwpp, branch main, Compose path ./docker-compose.yml. Keep the existing TrovenWPP Environment, volumes and domain wpp.troven.com.br (evolution-api port 8080). Read SOURCE.txt for source layout, verification and limitations.
