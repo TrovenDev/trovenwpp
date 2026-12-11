@@ -1,9 +1,8 @@
+# Production: pull the verified release image; never compile on the Dokploy VPS.
 services:
   evolution-api:
-    image: trovenwpp:source-dev
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ghcr.io/trovendev/trovenwpp@sha256:57979a12efc497f96bb4b35ec4220e171d9bdba8ffb257c746386c15876a695f
+    pull_policy: always
     restart: unless-stopped
     # Runtime protection for the shared 4 GB VPS; does not limit image builds.
     mem_limit: 768m

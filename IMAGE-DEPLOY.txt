@@ -1,5 +1,7 @@
 TrovenWPP — compile on GitHub, run on Dokploy
 
+CURRENT RELEASE: the first build succeeded in 8m54s, and anonymous access to the manifest passed. RELEASE.json records the immutable digest. All production Compose files (including default docker-compose.yml) now use that digest with no build section. Only docker-compose.source.yml builds locally. These current instructions supersede the initial alternative-file plan below. No change of Compose path is needed if the panel already uses ./docker-compose.yml. No registry credentials are required for the verified current release. Actual startup/live WhatsApp validation and deployment remain pending.
+
 The publish-image workflow builds the maintained backend source and Troven console on a GitHub-hosted runner and publishes the image to ghcr.io/trovendev/trovenwpp. The production VPS is not involved. The workflow does not call Dokploy or deploy any service. Auto Deploy remains disabled.
 
 Wait for Build Troven image to succeed in GitHub Actions before changing the panel. A workflow file or successful push is not evidence that an image exists. A build failure must be fixed from its logs. The first build may take longer, particularly arm64 emulation; this does not consume VPS CPU.

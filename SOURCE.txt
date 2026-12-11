@@ -1,5 +1,7 @@
 TROVEN WPP — SOURCE DEVELOPMENT ON MAIN
 
+2026-12-11 release update: source Docker build now passed on GitHub for amd64/arm64. Production Compose files pull the verified digest in RELEASE.json with no local build. Development builds use docker-compose.source.yml. Live startup/pairing/stability remain pending. Historical source-build rollout directions below are superseded by DOKPLOY.txt.
+
 All ongoing development and publication use main, as requested. Main builds the source backend and original Troven UI. A push can trigger Dokploy if Auto Deploy is enabled; publishing does not prove deployment success.
 
 backend/ imports the complete upstream tree from Evolution API tag 2.4.0-rc2, commit 5624bdaea81c58e4db60fe2a3a8de7c48bba1e60. Original LICENSE and notices remain. The source lockfile keeps Baileys 7.0.0-rc.9. Files changed by Troven carry modification notices. Future backend work belongs in backend/src; lockfile changes need review. The upstream manager is compiled assets only, not editable frontend sources.

@@ -1,0 +1,13 @@
+{
+  "image": "ghcr.io/trovendev/trovenwpp@sha256:57979a12efc497f96bb4b35ec4220e171d9bdba8ffb257c746386c15876a695f",
+  "sourceCommit": "e00dca7d0ba3bf3ed81115c0f5cb227633d442d9",
+  "workflow": "https://github.com/TrovenDev/trovenwpp/actions/runs/48776699846",
+  "buildConclusion": "success",
+  "buildDuration": "8m54s",
+  "anonymousManifestAccessVerified": true,
+  "evolution": "2.4.0-rc2",
+  "baileys": "7.0.0-rc.9",
+  "platforms": ["linux/amd64", "linux/arm64"],
+  "vpsDeploymentPerformed": false,
+  "liveWhatsAppValidation": "pending"
+}

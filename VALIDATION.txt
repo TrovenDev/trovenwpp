@@ -1,4 +1,6 @@
 Troven source candidate — 2026-12-10
+
+UPDATE 2026-12-11: GitHub Actions run 48776699846 succeeded in 8m54s, including real source Docker builds for amd64/arm64, npm ci, Prisma generation, TypeScript checks and bundling. The published manifest digest is recorded in RELEASE.json; anonymous manifest access passed. Production Compose files have no build sections and preserve all previous runtime environment references, service names, resource limits and volumes. Actual startup/pairing/delivery/stability remain unverified; no VPS deployment was performed. Earlier build-pending notes below describe the prior development state.
 PASS node --check console/assets/app.js
 PASS node --check troven/apply-source.cjs
 PASS node troven/verify.cjs (synthetic guards and status routing)

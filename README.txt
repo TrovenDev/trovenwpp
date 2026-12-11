@@ -1,4 +1,4 @@
-CURRENT PUBLICATION POLICY: main is the working and publishing branch. Main contains the source backend and original Troven console. Read SOURCE.txt and DOKPLOY.txt; earlier branch/overlay instructions below are historical.
+CURRENT PUBLICATION POLICY: main is the working and publishing branch. Source builds run on GitHub Actions. Production Compose files pull the verified immutable image in RELEASE.json without compiling on the VPS. Development builds use docker-compose.source.yml. Read DOKPLOY.txt first; earlier branch/overlay instructions below are historical.
 
 TROVEN SOURCE DEVELOPMENT: read SOURCE.txt first. This branch builds from backend/ and includes console/ as original Troven UI. The diagnostic/deployment history below describes older overlay revisions and is superseded on this branch.
 

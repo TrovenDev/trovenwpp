@@ -1,9 +1,15 @@
-TROVEN WPP — MAIN BRANCH
+TROVEN WPP — MAIN / PREBUILT PRODUCTION IMAGE
 
-OFF-VPS BUILD OPTION: see IMAGE-DEPLOY.txt. GitHub Actions builds and publishes the image; docker-compose.image.yml runs it without a source build. Wait for the first successful build and registry access check before switching the panel to that file. The existing docker-compose.yml still builds on the VPS and is not changed automatically by adding this alternative.
+Use the existing NEW TrovenWPP service in Dokploy. Source remains GitHub, TrovenDev/trovenwpp, branch main. Compose path: ./docker-compose.yml. Keep Environment, domain wpp.troven.com.br (evolution-api port 8080) and named volumes unchanged. Do not create another project or delete volumes. Keep Auto Deploy disabled during validation.
 
-2026-12-11 resource containment: the Compose now caps API/PostgreSQL/Redis at 768/384/128 MiB and 1/0.5/0.25 CPU respectively. Node runtime heap is 512 MiB; Redis uses 80 MB maxmemory and noeviction. These settings only take effect after containers are recreated by a separate deployment. They do not cap image build memory or establish the cause of the reported Dokploy outage. Keep Auto Deploy disabled during investigation. See RECOVERY.txt for validation limits and the optional Dockerfile.recovery; the default Dockerfile still builds maintained backend source.
+The default Compose now pulls the verified GHCR release image by immutable digest. It has NO build section: no npm install or TypeScript compilation on the VPS. docker-compose.image.yml and docker-compose.dokploy.yml provide the same production configuration. docker-compose.source.yml is for development or a separate build host only.
 
-Use repository TrovenDev/trovenwpp, branch main, Compose path ./docker-compose.yml. Keep the existing TrovenWPP Environment, volumes and domain wpp.troven.com.br (evolution-api port 8080). Read SOURCE.txt for source layout, verification and limitations.
+The first GitHub-hosted build succeeded in 8m54s and published amd64 and arm64 images. Anonymous manifest access was verified; no registry credential is needed for this release. RELEASE.json records its digest, source commit and build URL. Advance production digests only after each new source build succeeds and access is verified.
 
-Main now builds the backend from source and serves the original Troven console. Full Docker/startup/live WhatsApp validation is pending. Auto Deploy, if enabled, can deploy on push; use panel logs to verify any deployment. To roll back, use previously tested commit 8636e2c/image, preserving volumes and checking schema compatibility.
+Manual panel plan AFTER review/agreement: load the latest GitHub revision and confirm the effective Compose has image: ghcr.io/trovendev/trovenwpp@sha256:... and no build or source-build override. If already using ./docker-compose.yml, no path change is needed. Keep the private Environment already supplied. Deploy pulls the ready image and recreates services. Image download/extraction and startup still consume resources; the inherited entrypoint runs migrations and Prisma generation inside the API limit. This is not a zero-load or proven stability guarantee.
+
+Runtime containment for the shared 3 vCPU/4 GB VPS: API 768 MiB/1 CPU, Node heap 512 MiB; PostgreSQL 384 MiB/0.5 CPU; Redis 128 MiB/0.25 CPU, maxmemory 80 MB/noeviction. Limits apply on recreation and are provisional. Observe Monitoring and logs. The CPU chart alone does not establish OOM.
+
+After an agreed deployment, verify the new Troven login at /manager/, startup logs, pairing, send/receive and buttons/lists. Live WhatsApp stability is still pending. No VPS deployment was executed while preparing/publishing this release.
+
+Rollback: preserve the previous Compose/image reference and a consistent backup of the new stack. Restore the tested prior configuration in this same project, preserving volumes and verifying schema compatibility. Do not use a source build on the production VPS as a rollback shortcut. See RECOVERY.txt for the optional recovery Dockerfile and its limitations.
