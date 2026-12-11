@@ -199,7 +199,7 @@ function renderInstances() {
   $('instances-summary').textContent = instances.length
     ? instances.length + (instances.length === 1 ? ' instância, ' : ' instâncias, ') + open + (open === 1 ? ' conectada.' : ' conectadas.')
     : 'Crie uma instância para começar.';
-  renderSelect($('send-instance'), true, 'Selecione uma instância conectada');
+  renderSelect($('send-instance'), true, 'Selecione a instância');
   const hadChoice = $('ai-instance').options.length > 0;
   renderSelect($('ai-instance'), false, 'Nenhuma (usar exemplo)');
   if (!hadChoice && instances.length) $('ai-instance').value = (instances.find(item => item.state === 'open') || instances[0]).name;

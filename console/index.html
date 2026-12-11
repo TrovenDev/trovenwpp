@@ -163,8 +163,8 @@
           <fieldset class="field"><legend class="label">Eventos</legend><div id="webhook-events" class="check-grid"></div></fieldset>
           <details class="advanced">
             <summary>Opções avançadas</summary>
-            <label class="check"><input id="webhook-by-events" type="checkbox"> Uma URL por evento (o nome do evento vai no final da URL)</label>
-            <label class="check"><input id="webhook-base64" type="checkbox"> Incluir mídia em base64</label>
+            <label class="option"><span><strong>Uma URL por evento</strong><small>O nome do evento vai no final da URL.</small></span><input id="webhook-by-events" type="checkbox" class="toggle"></label>
+            <label class="option"><span><strong>Incluir mídia em base64</strong><small>Envia o arquivo dentro do próprio evento.</small></span><input id="webhook-base64" type="checkbox" class="toggle"></label>
             <div class="field"><label for="webhook-headers">Cabeçalhos adicionais (JSON)</label><textarea id="webhook-headers" class="mono" rows="3" spellcheck="false" placeholder='{"Authorization":"Bearer ..."}'></textarea></div>
           </details>
           <p id="webhook-error" class="form-error" role="alert"></p>

@@ -117,14 +117,65 @@ input:hover, select:hover, textarea:hover { border-color: #b9b4a9; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--cobalto); box-shadow: var(--ring); }
 input:user-invalid, textarea:user-invalid { border-color: var(--danger); }
 textarea { resize: vertical; min-height: 84px; }
-input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; padding: 0; accent-color: var(--cobalto); flex: none; }
+/* ---------- Checkbox: pick one or more items ---------- */
+input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; margin: 0; padding: 0; cursor: pointer;
+  width: 18px; height: 18px; min-height: 0; border: 1.5px solid #bcb7ac; border-radius: 5px; background: var(--surface);
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+input[type="checkbox"]::after {
+  content: ''; position: absolute; left: 5px; top: 1.5px; width: 5px; height: 10px;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); transition: transform .15s;
+}
+input[type="checkbox"]:hover { border-color: var(--cobalto); }
+input[type="checkbox"]:checked { background: var(--cobalto); border-color: var(--cobalto); }
+input[type="checkbox"]:checked::after { transform: rotate(45deg) scale(1); }
+input[type="checkbox"]:focus:not(:focus-visible) { box-shadow: none; }
+input[type="checkbox"]:focus-visible { box-shadow: var(--ring); }
+input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed; }
 .check { display: flex; align-items: flex-start; gap: var(--s2); font-size: var(--fs-sm); cursor: pointer; margin-bottom: var(--s3); }
-.check input { margin-top: 3px; }
-.switch { display: flex; align-items: center; gap: var(--s3); font-weight: 600; margin-bottom: var(--s4); cursor: pointer; }
-input[type="checkbox"].toggle { appearance: none; width: 40px; height: 24px; border-radius: 99px; background: var(--linha-forte); border: 0; position: relative; cursor: pointer; transition: background .15s; }
-input[type="checkbox"].toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.check input { margin-top: 1px; }
+.check-dark input[type="checkbox"] { background: var(--noite-800); border-color: var(--noite-600); }
+.check-dark input[type="checkbox"]:checked { background: var(--lima); border-color: var(--lima); }
+.check-dark input[type="checkbox"]::after { border-color: var(--noite); }
+
+/* ---------- Toggle: turn something on or off ---------- */
+input[type="checkbox"].toggle { width: 40px; height: 24px; border: 0; border-radius: 99px; background: var(--linha-forte); }
+input[type="checkbox"].toggle::after { left: 3px; top: 3px; width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15, 16, 32, .25); transform: none; transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+input[type="checkbox"].toggle:hover { background: #c2bdb2; }
 input[type="checkbox"].toggle:checked { background: var(--cobalto); }
+input[type="checkbox"].toggle:checked:hover { background: var(--cobalto-700); }
 input[type="checkbox"].toggle:checked::after { transform: translateX(16px); }
+.switch { display: flex; align-items: center; gap: var(--s3); font-weight: 600; margin-bottom: var(--s4); cursor: pointer; }
+
+/* ---------- Dropdown ---------- */
+select {
+  appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 40px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2376788c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
+}
+/* Browsers with customizable select also get a styled option list; others keep the native list. */
+@supports (appearance: base-select) {
+  select, select::picker(select) { appearance: base-select; }
+  select { position: relative; display: flex; align-items: center; gap: var(--s2); padding-right: 40px; background-image: none; line-height: 1.3; white-space: nowrap; overflow: hidden; }
+  select::picker-icon { content: ''; position: absolute; right: 12px; top: calc(50% - 8px); width: 16px; height: 16px; background: currentColor; opacity: .6; transition: rotate .18s;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; }
+  select:open { border-color: var(--cobalto); box-shadow: var(--ring); }
+  select:open::picker-icon { rotate: 180deg; }
+  select::picker(select) {
+    min-width: anchor-size(width); max-height: 280px; overflow-y: auto; margin-block: 6px; padding: 5px;
+    background: var(--surface); color: var(--texto); border: 1px solid var(--linha); border-radius: 12px;
+    box-shadow: 0 16px 40px rgba(15, 16, 32, .18);
+    opacity: 0; translate: 0 -6px; transition: opacity .16s, translate .16s, overlay .16s allow-discrete, display .16s allow-discrete;
+  }
+  select:open::picker(select) { opacity: 1; translate: 0 0; }
+  @starting-style { select:open::picker(select) { opacity: 0; translate: 0 -6px; } }
+  select option { display: flex; align-items: center; gap: var(--s3); min-height: 36px; padding: 0 var(--s3); border-radius: 8px; font-size: var(--fs-sm); color: var(--texto); background: transparent; cursor: pointer; outline: none; }
+  select option:hover, select option:focus-visible { background: var(--cobalto-50); }
+  select option:checked { color: var(--cobalto); font-weight: 600; }
+  select option::checkmark { content: '✓'; order: 1; margin-left: auto; }
+}
+
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s4); }
 .form-actions { display: flex; gap: var(--s2); margin-top: var(--s2); }
 .form-error { color: var(--danger); font-size: var(--fs-sm); margin-top: var(--s2); }
@@ -271,7 +322,7 @@ input[type="checkbox"].toggle:checked::after { transform: translateX(16px); }
 .ai-copy p { color: var(--noite-300); max-width: 48ch; }
 .field-dark > label { color: #fff; }
 .field-dark .optional { color: var(--noite-300); }
-.field-dark input, .field-dark select { background: var(--noite-800); border-color: var(--noite-600); color: #fff; }
+.field-dark input, .field-dark select { background-color: var(--noite-800); border-color: var(--noite-600); color: #fff; }
 .field-dark input::placeholder { color: #7d80a0; }
 .check-dark { color: var(--noite-300); }
 .ai-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
@@ -328,8 +379,10 @@ dialog[open] { animation: rise .18s ease-out; }
 .dialog-head .btn { margin: -6px -8px 0 0; }
 .dialog-body { padding: var(--s2) var(--s5); overflow-y: auto; }
 .dialog-foot { display: flex; justify-content: flex-end; gap: var(--s2); padding: var(--s4) var(--s5); border-top: 1px solid var(--linha); background: #fbfaf8; }
-.check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s4); }
-.check-grid .check { margin-bottom: var(--s2); }
+.check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.check-grid .check { margin: 0; padding: var(--s2) var(--s3); border: 1px solid var(--linha); border-radius: var(--r-ctl); gap: var(--s3); transition: border-color .15s, background-color .15s; }
+.check-grid .check:hover { border-color: var(--linha-forte); background: #fbfaf8; }
+.check-grid .check:has(input:checked) { border-color: var(--cobalto); background: var(--cobalto-50); }
 .check-grid .check span { display: grid; line-height: 1.35; }
 .check-grid .check small { color: var(--muted); font-size: var(--fs-xs); }
 .advanced, .about { border-top: 1px solid var(--linha); padding-top: var(--s3); margin-top: var(--s2); }
