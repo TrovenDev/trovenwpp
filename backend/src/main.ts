@@ -8,6 +8,8 @@ import { HttpStatus, router } from '@api/routes/index.router';
 import { authGuard } from '@api/guards/auth.guard';
 import { buildTrovenMcpRouter } from '@api/routes/troven-mcp.router';
 import { buildTrovenDocsRouter } from '@api/routes/troven-docs.router';
+import { buildTrovenAccountsRouter } from '@api/routes/troven-accounts.router';
+import { TrovenAccounts } from './troven/accounts';
 import { eventManager, waMonitor } from '@api/server.module';
 import {
   Auth,
@@ -52,6 +54,16 @@ async function bootstrap() {
   if (!configService.get<Auth>('AUTHENTICATION').API_KEY.KEY?.trim()) {
     throw new Error('AUTHENTICATION_API_KEY must be configured for Troven WPP.');
   }
+  // Team browser sessions use their own same-origin boundary; external APIs retain their original guards.
+  app.use(
+    '/console',
+    buildTrovenAccountsRouter({
+      accounts: new TrovenAccounts(prismaRepository),
+      apiKey: configService.get<Auth>('AUTHENTICATION').API_KEY.KEY,
+      serverUrl: configService.get<HttpServer>('SERVER').URL,
+      businessRouter: router,
+    }),
+  );
   app.use('/mcp', authGuard['apikey'], json({ limit: '1mb' }));
 
   app.use(

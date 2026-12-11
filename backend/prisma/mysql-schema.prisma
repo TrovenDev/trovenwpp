@@ -764,3 +764,31 @@ model RuntimeConfig {
   createdAt DateTime @default(dbgenerated("CURRENT_TIMESTAMP")) @db.Timestamp
   updatedAt DateTime @updatedAt @db.Timestamp
 }
+
+
+// Troven team accounts and persistent opaque sessions (additive; no WhatsApp schema changes).
+model TrovenBootstrap {
+  id String @id @db.VarChar(32)
+}
+
+model TrovenUser {
+  id           String          @id @default(cuid()) @db.VarChar(191)
+  name         String          @db.VarChar(100)
+  email        String          @unique @db.VarChar(254)
+  passwordHash String          @db.VarChar(512)
+  role         String          @default("member") @db.VarChar(16)
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  sessions     TrovenSession[]
+}
+
+model TrovenSession {
+  id        String     @id @db.VarChar(64)
+  userId    String     @db.VarChar(191)
+  expiresAt DateTime
+  user      TrovenUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}

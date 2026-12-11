@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="250" viewBox="0 0 440 250" fill="none">
+<!-- Original vector illustration authored for Troven: connected conversations. -->
+<ellipse cx="220" cy="230" rx="182" ry="12" fill="#191B36"/>
+<path d="M55 176C83 77 144 58 207 97S327 191 384 77" stroke="#414567" stroke-width="2" stroke-dasharray="5 7"/>
+<rect x="156" y="13" width="126" height="220" rx="24" fill="#F7F5F1"/>
+<rect x="164" y="21" width="110" height="202" rx="19" fill="#242743"/>
+<path d="M197 26h44" stroke="#0F1020" stroke-width="7" stroke-linecap="round"/>
+<rect x="178" y="57" width="81" height="37" rx="12" fill="#2B35F0"/>
+<path d="m248 90 10 9v-16" fill="#2B35F0"/>
+<path d="M190 70h53M190 80h33" stroke="#F7F5F1" stroke-width="3" stroke-linecap="round"/>
+<rect x="179" y="108" width="73" height="47" rx="12" fill="#C6F432"/>
+<path d="m189 151-11 10v-19" fill="#C6F432"/>
+<path d="M191 122h48M191 132h39M191 142h22" stroke="#314012" stroke-width="3" stroke-linecap="round"/>
+<rect x="179" y="180" width="81" height="22" rx="11" fill="#3B3F5C"/>
+<path d="M190 191h35" stroke="#9A9FBD" stroke-width="3" stroke-linecap="round"/>
+<circle cx="247" cy="191" r="5" fill="#C6F432"/>
+<g transform="rotate(-8 83 94)"><rect x="18" y="57" width="120" height="68" rx="18" fill="#2B35F0"/><path d="m98 120 19 22v-29" fill="#2B35F0"/><circle cx="51" cy="91" r="5" fill="#F7F5F1"/><circle cx="77" cy="91" r="5" fill="#F7F5F1"/><circle cx="103" cy="91" r="5" fill="#F7F5F1"/></g>
+<g transform="rotate(9 349 151)"><rect x="296" y="116" width="123" height="66" rx="18" fill="#C6F432"/><path d="m310 177-14 19v-29" fill="#C6F432"/><path d="m333 148 13 13 28-29" stroke="#1D2912" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<rect x="327" y="36" width="24" height="24" rx="6" transform="rotate(15 327 36)" fill="#C6F432"/>
+<circle cx="103" cy="191" r="10" stroke="#696E93" stroke-width="2"/>
+<path d="M370 207h14m-7-7v14M114 30h10m-5-5v10" stroke="#696E93" stroke-width="2" stroke-linecap="round"/>
+</svg>

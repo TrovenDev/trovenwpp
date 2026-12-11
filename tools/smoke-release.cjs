@@ -1,5 +1,6 @@
 // Runs only against a fresh, isolated GitHub Actions stack; never points at a VPS.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const base = 'http://127.0.0.1:18080';
 const key = 'troven-ci-only-not-a-production-key';
 async function call(path, method = 'GET', body, authenticated = true) {
@@ -14,6 +15,23 @@ async function call(path, method = 'GET', body, authenticated = true) {
     await new Promise(resolve => setTimeout(resolve, 1500));
   }
   assert(ready, 'Fresh API did not become ready without external activation');
+  async function account(path, method='GET', body, cookie='') {
+    const response=await fetch(base+'/console/auth'+path,{method,headers:{'Content-Type':'application/json','x-troven-request':'1',Origin:base,...(cookie?{Cookie:cookie}:{})},body:body?JSON.stringify(body):undefined});
+    return {status:response.status,data:await response.json(),cookie:response.headers.get('set-cookie')||''};
+  }
+  const sessionFile='validation/troven-ci-session.json';
+  if(process.argv.includes('--accounts-restart')) {
+    const {cookie}=JSON.parse(fs.readFileSync(sessionFile,'utf8'));
+    const restored=await account('/me','GET',undefined,cookie);
+    assert.equal(restored.status,200,JSON.stringify(restored.data));
+    assert.equal(restored.data.user.email,'owner-ci@example.com');
+    assert.equal((await account('/status')).data.setupRequired,false);
+    assert.equal((await account('/logout','POST',{},cookie)).status,200);
+    assert.equal((await account('/me','GET',undefined,cookie)).status,401);
+    fs.unlinkSync(sessionFile);
+    console.log('PASS: account and session persist across actual API container restart; logout revokes persisted session.');
+    return;
+  }
   const denied = await call('/instance/fetchInstances', 'GET', undefined, false);
   assert.equal(denied.response.status, 401);
   const ui = await call('/manager/');
@@ -37,5 +55,24 @@ async function call(path, method = 'GET', body, authenticated = true) {
   assert.equal(mcp.status, 200); assert.equal((await mcp.json()).result.serverInfo.name, 'troven-wpp');
   const removed = await call('/instance/delete/' + encodeURIComponent(name), 'DELETE');
   assert.equal(removed.response.status, 200, removed.text);
+  assert.equal((await account('/status')).data.setupRequired,true);
+  const owner=await account('/setup','POST',{name:'CI owner',email:'owner-ci@example.com',password:'troven-ci-account-only',apiKey:key});
+  assert.equal(owner.status,200,JSON.stringify(owner.data));
+  assert(owner.cookie.includes('HttpOnly'));assert(owner.cookie.includes('SameSite=Strict'));
+  const cookie=owner.cookie.split(';')[0];
+  assert.equal((await account('/me','GET',undefined,cookie)).status,200);
+  const member=await account('/users','POST',{name:'CI member',email:'member-ci@example.com',password:'troven-ci-account-only',role:'member'},cookie);
+  assert.equal(member.status,201,JSON.stringify(member.data));
+  const memberLogin=await account('/login','POST',{email:'member-ci@example.com',password:'troven-ci-account-only'});
+  assert.equal(memberLogin.status,200);
+  const memberCookie=memberLogin.cookie.split(';')[0];
+  assert.equal((await account('/users','GET',undefined,memberCookie)).status,403);
+  const consoleApi=await fetch(base+'/console/api/instance/fetchInstances',{headers:{Cookie:memberCookie,'x-troven-request':'1'}});
+  assert.equal(consoleApi.status,200);
+  assert.equal((await fetch(base+'/instance/fetchInstances',{headers:{Cookie:memberCookie}})).status,401);
+  assert.equal((await account('/users/'+member.data.user.id,'PATCH',{active:false},cookie)).status,200);
+  assert.equal((await account('/me','GET',undefined,memberCookie)).status,401);
+  fs.mkdirSync('validation',{recursive:true});fs.writeFileSync(sessionFile,JSON.stringify({cookie}),{mode:0o600});
+  console.log('PASS: real database first-admin creation, account login, shared instances, member management denied and disable revokes sessions.');
   console.log('PASS: fresh DB startup without activation, API auth, Troven/Lucide UI, 188-route docs, instance create/delete, webhook persistence and MCP initialize. No WhatsApp account paired.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

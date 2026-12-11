@@ -1,7 +1,7 @@
-/* Original Troven console. Administrative API key stays in memory only. */
+/* Original Troven console. Account sessions use a server-managed HttpOnly cookie. */
 'use strict';
 const $ = id => document.getElementById(id);
-let apiKey = '', instances = [], qrName = '', qrTimer, refreshTimer, generation = 0, editingWebhook = '';
+let currentUser = null, setupRequired = false, resetUser = null, instances = [], qrName = '', qrTimer, refreshTimer, generation = 0, editingWebhook = '';
 const stateLabels = {open:'Conectada',connecting:'Conectando',close:'Desconectada',closed:'Desconectada'};
 function node(tag, text, className) {
   const item = document.createElement(tag);
@@ -27,26 +27,27 @@ function notify(text, failure = false) {
 }
 function signOut() {
   generation++;
-  apiKey = ''; instances = []; qrName = '';
+  currentUser = null; instances = []; qrName = ''; setLoginMode(false);
   clearInterval(qrTimer); clearInterval(refreshTimer);
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   $('workspace').hidden = true; $('login').hidden = false;
   $('instance-list').replaceChildren(); $('send-instance').replaceChildren();
   $('qr-body').replaceChildren(); $('message-form').reset(); $('create-form').reset();
   $('message-type').dispatchEvent(new Event('change')); $('send-result').textContent = '';
-  $('key').value = ''; $('notice').hidden = true; $('key').focus();
+  $('login-password').value = ''; $('setup-key').value = ''; $('notice').hidden = true; $('team-list').replaceChildren(); $('team-nav').hidden = true; $('password-form').reset(); $('login-email').focus();
 }
 async function request(path, method = 'GET', body) {
   const current = generation;
-  const response = await fetch(path, {method, headers:{'Content-Type':'application/json', apikey:apiKey},
+  const response = await fetch('/console/api'+path, {method, headers:{'Content-Type':'application/json','x-troven-request':'1'},
     body:body === undefined ? undefined : JSON.stringify(body), cache:'no-store',
-    credentials:'omit', signal:AbortSignal.timeout(25000)});
+    credentials:'same-origin', signal:AbortSignal.timeout(25000)});
   let data;
   try { data = await response.json(); } catch { throw Error('A API retornou uma resposta inesperada. Confira o serviço.'); }
   if (current !== generation) throw Error('A sessão do painel foi encerrada.');
   if (!response.ok || data?.error === true) {
     let message = data?.response?.message || data?.message || data?.error;
-    if (response.status === 401 || response.status === 403) message = 'Acesso recusado. Confira a chave e as permissões da API.';
+    if (response.status === 401) { signOut(); $('login-error').textContent = 'Sua sessão terminou. Entre novamente.'; message = 'Sua sessão terminou. Entre novamente.'; }
+    if (response.status === 403) message = 'Sua conta não tem permissão para esta operação.';
     throw Error(typeof message === 'string' ? message : 'Não foi possível concluir a operação (HTTP ' + response.status + ').');
   }
   return data;
@@ -58,13 +59,14 @@ async function busy(button, action, errorTarget) {
   try { await action(); } catch (error) {
     const message = error.name === 'TimeoutError' ? 'A solicitação demorou demais. Confira o estado antes de tentar novamente.' : error.message;
     if (errorTarget) errorTarget.textContent = message;
-    else if (apiKey) notify(message, true);
+    else if (currentUser) notify(message, true);
   } finally { button.disabled = false; button.replaceChildren(...content); }
 }
 function showView(id) {
   for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== id;
   for (const button of document.querySelectorAll('[data-view]')) button.classList.toggle('active', button.dataset.view === id);
-  $('breadcrumb').textContent = {connections:'Conexões',messages:'Enviar mensagem',settings:'Configurações'}[id];
+  $('breadcrumb').textContent = {connections:'Conexões',messages:'Enviar mensagem',settings:'Configurações',team:'Equipe'}[id];
+  if(id==='team')loadUsers().catch(error=>{$('team-error').textContent=error.message;});
 }
 function renderInstances() {
   const filter = $('search').value.toLocaleLowerCase('pt-BR');
@@ -138,16 +140,54 @@ function openQr(name) {
     }catch(error){if(qrName===name)$('qr-error').textContent=error.message;}
   },8000);
 }
+function setLoginMode(setup) {
+  setupRequired=setup;
+  $('login-title').textContent=setup?'Crie seu acesso Troven.':'Bem-vindo de volta.';
+  $('login-description').textContent=setup?'Cadastre o administrador inicial desta instalação.':'Entre com sua conta da equipe Troven.';
+  $('setup-name-label').hidden=!setup;$('setup-key-label').hidden=!setup;
+  $('login-name').required=setup;$('setup-key').required=setup;
+  $('login-password').minLength=setup?12:1;
+  $('login-password').autocomplete=setup?'new-password':'current-password';
+  $('login-submit-label').textContent=setup?'Criar administrador':'Entrar no painel';
+  $('login-help').textContent=setup?'Use a chave atual da API para autorizar este primeiro cadastro. Depois, entre com e-mail e senha.':'Sua sessão fica ativa por até 30 dias, inclusive ao recarregar. As contas da equipe são criadas pelo administrador.';
+  $('login-submit').disabled=false;
+}
+async function accountRequest(path, method='GET', body) {
+  const response=await fetch('/console/auth'+path,{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','x-troven-request':'1'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
+  let data;try{data=await response.json();}catch{throw Error('Não foi possível acessar o serviço de contas.');}
+  if(!response.ok){
+    if(response.status===401&&currentUser&&path!=='/password'){signOut();$('login-error').textContent='Sua sessão terminou. Entre novamente.';}
+    if(response.status===409&&path==='/setup')setLoginMode(false);
+    const error=Error(data.message||'Não foi possível concluir a operação.');error.status=response.status;throw error;
+  }
+  return data;
+}
+async function enterWorkspace(user) {
+  currentUser=user;await loadInstances();
+  $('login').hidden=true;$('workspace').hidden=false;$('login-password').value='';$('setup-key').value='';
+  $('account-name').textContent=user.name;$('team-nav').hidden=!['owner','admin'].includes(user.role);
+  $('api-address').textContent=location.origin;$('mcp-address').textContent=location.origin+'/mcp';showView('connections');
+  clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!document.hidden)loadInstances().catch(error=>{if(currentUser)notify(error.message,true);});},30000);
+}
 $('login-form').onsubmit=event=>{
-  event.preventDefault();$('login-error').textContent='';apiKey=$('key').value.trim();
+  event.preventDefault();$('login-error').textContent='';
   busy(event.submitter,async()=>{
-    try {await loadInstances();}catch(error){apiKey='';throw error;}
-    $('login').hidden=true;$('workspace').hidden=false;$('key').value='';
-    $('api-address').textContent=location.origin; $('mcp-address').textContent=location.origin+'/mcp';showView('connections');
-    clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!document.hidden)loadInstances().catch(error=>notify(error.message,true));},30000);
+    const payload={email:$('login-email').value.trim(),password:$('login-password').value};
+    if(setupRequired){payload.name=$('login-name').value.trim();payload.apiKey=$('setup-key').value;}
+    const data=await accountRequest(setupRequired?'/setup':'/login','POST',payload);
+    await enterWorkspace(data.user);
   },$('login-error'));
 };
-$('logout').onclick=signOut;
+$('logout').onclick=()=>busy($('logout'),async()=>{await accountRequest('/logout','POST',{});signOut();});
+async function initializeAccount() {
+  try {
+    const status=await accountRequest('/status');setLoginMode(status.setupRequired);
+    if(!status.setupRequired){
+      try{const data=await accountRequest('/me');await enterWorkspace(data.user);}
+      catch(error){if(error.status!==401)throw error;}
+    }
+  }catch(error){$('login-error').textContent=error.message;$('login-submit-label').textContent='Tentar novamente';$('login-submit').disabled=true;const retry=node('button','Tentar novamente','secondary');retry.type='button';retry.onclick=()=>{retry.remove();initializeAccount();};$('login-error').append(retry);}
+}
 $('new-instance').onclick=openCreate;
 $('refresh').onclick=()=>busy($('refresh'),loadInstances);
 $('search').oninput=renderInstances;
@@ -237,3 +277,38 @@ $('webhook-form').onsubmit=event=>{
   },$('webhook-error'));
 };
 $('webhook-dialog').addEventListener('close',()=>{editingWebhook='';$('webhook-headers').value='';});
+
+async function loadUsers() {
+  $('team-error').textContent='';
+  const current=generation;
+  const data=await accountRequest('/users');
+  if(current!==generation||!currentUser)return;
+  const list=$('team-list');list.replaceChildren();
+  for(const user of data.users){
+    const card=node('article',undefined,'team-card'+(user.active?'':' inactive'));
+    const info=node('div');info.append(node('h3',user.name),node('p',user.email),node('small',({owner:'Administrador inicial',admin:'Administrador',member:'Membro'}[user.role]||user.role)+(user.active?'':' · Desativada')));card.append(info);
+    if(user.role!=='owner'&&user.id!==currentUser.id){
+      const actions=node('div',undefined,'team-actions');
+      const reset=action('Redefinir senha','settings','secondary');reset.onclick=()=>{resetUser=user;$('reset-password-name').textContent=user.name;$('reset-password-form').reset();$('reset-password-error').textContent='';$('reset-password-dialog').showModal();};
+      const toggle=action(user.active?'Desativar':'Reativar','refresh-cw','secondary');toggle.onclick=()=>{if(!confirm((user.active?'Desativar':'Reativar')+' a conta de '+user.name+'?'))return;busy(toggle,async()=>{await accountRequest('/users/'+encodeURIComponent(user.id),'PATCH',{active:!user.active});await loadUsers();notify('Conta atualizada.');});};
+      actions.append(reset,toggle);card.append(actions);
+    }
+    list.append(card);
+  }
+}
+$('new-user').onclick=()=>{$('user-form').reset();$('user-error').textContent='';$('user-dialog').showModal();$('user-name').focus();};
+$('user-form').onsubmit=event=>{
+  event.preventDefault();$('user-error').textContent='';
+  busy(event.submitter,async()=>{await accountRequest('/users','POST',{name:$('user-name').value.trim(),email:$('user-email').value.trim(),password:$('user-password').value,role:$('user-role').value});$('user-dialog').close();await loadUsers();notify('Conta criada. Compartilhe a senha inicial por um canal seguro.');},$('user-error'));
+};
+$('user-dialog').addEventListener('close',()=>{$('user-password').value='';});
+$('reset-password-form').onsubmit=event=>{
+  event.preventDefault();$('reset-password-error').textContent='';
+  busy(event.submitter,async()=>{await accountRequest('/users/'+encodeURIComponent(resetUser.id)+'/password','POST',{password:$('reset-password-value').value});$('reset-password-dialog').close();notify('Senha redefinida. As sessões anteriores foram encerradas.');},$('reset-password-error'));
+};
+$('reset-password-dialog').addEventListener('close',()=>{$('reset-password-value').value='';resetUser=null;});
+$('password-form').onsubmit=event=>{
+  event.preventDefault();$('password-result').textContent='';
+  busy(event.submitter,async()=>{await accountRequest('/password','POST',{currentPassword:$('current-password').value,password:$('new-password').value});$('password-form').reset();$('password-result').textContent='Senha alterada. Suas outras sessões foram encerradas.';},$('password-result'));
+};
+initializeAccount();

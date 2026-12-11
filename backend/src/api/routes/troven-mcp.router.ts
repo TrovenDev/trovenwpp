@@ -30,7 +30,7 @@ export function buildTrovenMcpRouter({ apiBase, fetcher = fetch }: { apiBase: st
     res.once('close', () => {
       active--;
     });
-    const server = new McpServer({ name: 'troven-wpp', version: '0.2.0' });
+    const server = new McpServer({ name: 'troven-wpp', version: '0.3.0' });
     // Keep dual Zod v3/v4 SDK generics at this boundary. Runtime schemas and protocol tests
     // validate the tool contracts without repeatedly expanding SDK overloads in the full API build.
     const registerTool = server.registerTool.bind(server) as (

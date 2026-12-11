@@ -1,0 +1,19 @@
+TROVEN TEAM ACCOUNTS
+
+The console now uses email/password accounts with shared access to this installation's instances. There is no public registration. Members use instance/messaging/webhook features; administrators additionally create accounts, disable/reactivate teammates and reset their passwords. The initial administrator is protected from disabling and third-party password resets. Every account can change its own password with the current password.
+
+FIRST ACCESS (after an agreed manual rollout)
+Open https://wpp.troven.com.br/manager/. The first-access form asks for your name, email, a new password (12-128 characters), and the existing AUTHENTICATION_API_KEY from the Dokploy Environment. The key authorizes the first administrator only; it is not stored in the browser. No new required Environment variable is needed. Do not replace existing database credentials or delete volumes.
+
+Once initialized, sign in using email/password. Administrators create teammates in Equipe. Share initial passwords using a secure channel. Members cannot access account-management endpoints even if they manipulate the UI. All team accounts share operational instance permissions, including send/delete/webhook configuration, as requested. This is not customer tenancy or per-instance RBAC.
+
+SESSIONS
+Opaque random tokens in HttpOnly, SameSite=Strict cookies; Secure when SERVER_URL is HTTPS. Session cookies last up to 30 days and survive reload/browser restart. PostgreSQL stores token hashes and expiry, so sessions survive application restarts. Logout revokes the current session. Disable/reset/change-password revokes previous sessions; changing your own password creates a new session for the current browser. Sessions also expire after 30 days. Passwords use random-salted asynchronous scrypt (N=32768,r=8,p=3) with at most two concurrent derivations. Login attempts are limited per email and per process. No password or session token is saved in localStorage/sessionStorage.
+
+SERVER_URL must match the browser's public origin, here https://wpp.troven.com.br. Console requests require exact Origin for writes and a custom header; external REST and MCP keep their existing apikey contracts and do not accept browser cookies as API credentials. The console's narrow server-side bridge authorizes its existing business routes without exposing the global key to JavaScript. Documentation and API clients still use the API key.
+
+DATA / ROLLOUT
+Additive Prisma migrations create TrovenBootstrap, TrovenUser and TrovenSession for PostgreSQL and MySQL. No existing instance/message tables are altered. Back up the full database before rollout; account/session tables are part of subsequent backups. Preserve the previous pinned image and Compose. An older image ignores these extra tables; do not drop them to roll back. No automatic email delivery, email verification, password-recovery email or public signup is included. Keep the initial administrator credentials in your team's password manager.
+
+VISUALS
+Original Troven SVG illustration; no Storyset asset or license dependency. The login brand-credit link was removed. Required component/provenance notices remain in the collapsed Settings > Sobre e licencas section and distributed license files.

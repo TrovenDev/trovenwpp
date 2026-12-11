@@ -34,5 +34,5 @@ COPY --from=builder /opt/troven/ /opt/troven/
 COPY console/ ./manager/dist/
 RUN chmod +x ./Docker/scripts/*.sh && sed -i 's/\r$//' ./Docker/scripts/*.sh
 EXPOSE 8080
-LABEL org.opencontainers.image.title="Troven WPP" troven.release="0.2.0" troven.evolution="2.4.0-rc2" troven.baileys="7.0.0-rc.9"
+LABEL org.opencontainers.image.title="Troven WPP" troven.release="0.3.0" troven.evolution="2.4.0-rc2" troven.baileys="7.0.0-rc.9"
 ENTRYPOINT ["/bin/bash", "-c", ". ./Docker/scripts/deploy_database.sh && npm run start:prod"]
