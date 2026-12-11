@@ -5,7 +5,7 @@ let currentUser = null, setupRequired = false, resetUser = null, instances = [],
 let generation = 0, detailName = '', detailTab = 'overview', loadedTabs = new Set(), loadedData = {}, stateFilter = 'all', messageKind = 'sendText', openapi = null, openapiPromise = null;
 const SPRITE = '/manager/assets/lucide.svg#';
 const stateLabels = {open: 'Conectada', connecting: 'Conectando', close: 'Desconectada', closed: 'Desconectada'};
-const roleLabels = {owner: 'Administrador inicial', admin: 'Administrador', member: 'Membro'};
+const roleLabels = {owner: 'Administrador', admin: 'Administrador', member: 'Membro'};
 const views = {instances: 'Instâncias', instance: 'Instância', messages: 'Enviar mensagem', api: 'API e integrações', team: 'Equipe', settings: 'Configurações'};
 const WEBHOOK_EVENTS = [
   ['MESSAGES_UPSERT', 'Mensagens', 'Recebidas e enviadas'],
@@ -899,7 +899,12 @@ $('create-form').onsubmit = event => {
 hydrateIcons();
 fetch('/manager/assets/version.txt', {cache: 'no-store'})
   .then(response => response.ok ? response.text() : '')
-  .then(text => { if (/^\d+\.\d+\.\d+$/.test(text.trim())) $('app-version').textContent = text.trim(); })
+  .then(text => {
+    const version = text.trim();
+    if (!/^\d+\.\d+\.\d+$/.test(version)) return;
+    $('app-version').textContent = version;
+    $('sidebar-version').textContent = 'Versão ' + version;
+  })
   .catch(() => {});
 setMessageKind('sendText');
 initializeAccount();
