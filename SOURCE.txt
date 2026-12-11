@@ -1,3 +1,5 @@
+CURRENT 0.2 SOURCE: maintained full rc2 backend fork, Baileys rc.9 and status ACK patch retained. Startup now uses local API-key authentication without external enrollment, activation routes or licensing heartbeat. The original inactive licensing source remains for provenance. Lucide console, instance webhook editor, local OpenAPI/Swagger docs and authenticated MCP are implemented. See TROVEN-0.2.txt and RELEASE.json. Build and isolated fresh-database startup tests passed on GitHub; actual WhatsApp validation is pending. Earlier licensing/startup statements below describe historical revisions and are superseded.
+
 TROVEN WPP — SOURCE DEVELOPMENT ON MAIN
 
 2026-12-11 release update: source Docker build now passed on GitHub for amd64/arm64. Production Compose files pull the verified digest in RELEASE.json with no local build. Development builds use docker-compose.source.yml. Live startup/pairing/stability remain pending. Historical source-build rollout directions below are superseded by DOKPLOY.txt.

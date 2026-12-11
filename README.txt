@@ -1,3 +1,5 @@
+CURRENT RELEASE: Troven WPP 0.2 retains the full rc2 backend, uses local API-key authentication without external activation at startup, and adds Lucide icons, instance webhooks, /docs/ and /mcp. Read TROVEN-0.2.txt for scope and limitations. GitHub build and isolated fresh-database startup tests passed; RELEASE.json and production Composes pin the verified public image. No VPS deployment or live WhatsApp validation was performed. Earlier historical notes below are superseded.
+
 CURRENT PUBLICATION POLICY: main is the working and publishing branch. Source builds run on GitHub Actions. Production Compose files pull the verified immutable image in RELEASE.json without compiling on the VPS. Development builds use docker-compose.source.yml. Read DOKPLOY.txt first; earlier branch/overlay instructions below are historical.
 
 TROVEN SOURCE DEVELOPMENT: read SOURCE.txt first. This branch builds from backend/ and includes console/ as original Troven UI. The diagnostic/deployment history below describes older overlay revisions and is superseded on this branch.

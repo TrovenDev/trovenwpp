@@ -18,6 +18,9 @@ services:
       - "8080"
     volumes:
       - troven-instances:/evolution/instances
+    # Dokploy writes Environment to .env; pass optional integration settings too.
+    env_file:
+      - .env
     environment:
       NODE_OPTIONS: --max-old-space-size=512
       SERVER_URL: ${SERVER_URL:-https://wpp.troven.com.br}
@@ -47,9 +50,9 @@ services:
       CACHE_REDIS_PREFIX_KEY: trovenwpp
       CACHE_REDIS_SAVE_INSTANCES: "true"
       CACHE_LOCAL_ENABLED: "false"
-      CHATWOOT_ENABLED: "false"
-      TYPEBOT_ENABLED: "false"
-      S3_ENABLED: "false"
+      CHATWOOT_ENABLED: ${CHATWOOT_ENABLED:-false}
+      TYPEBOT_ENABLED: ${TYPEBOT_ENABLED:-false}
+      S3_ENABLED: ${S3_ENABLED:-false}
       LOG_LEVEL: ERROR,WARN,INFO,LOG
       LOG_BAILEYS: error
       DEL_INSTANCE: "false"

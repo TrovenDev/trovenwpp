@@ -16,6 +16,8 @@ Troven additions:
 
 No new Environment values are required for the existing HTTP-behind-Dokploy installation. The MCP loopback bridge assumes the API listens HTTP internally (as in the provided Compose); direct in-process HTTPS/self-signed deployment needs separate bridge configuration work. API docs and MCP endpoint settings appear in the console.
 
+Production Compose passes Dokploy's existing .env to the API so optional integration settings are available. CHATWOOT_ENABLED, TYPEBOT_ENABLED and S3_ENABLED default false and can be enabled from Environment alongside the provider's credentials. Explicit DB/session/resource settings remain authoritative and are preserved. No private .env is included in the Docker image or Git repository.
+
 Dependency change: add pinned @modelcontextprotocol/sdk 1.32.2 and zod 3.25.76. npm requires updated transitive ip-address, proxy-addr, side-channel and side-channel-list entries; Baileys and other direct application versions are preserved. Source build, TypeScript checks, MCP integration tests and fresh-DB container smoke tests run on GitHub, not on the VPS.
 
 Release procedure: keep the production image digest pinned until the full CI run succeeds, anonymous image access is checked, and RELEASE.json/production Composes are deliberately advanced to that verified digest. No deployment or instance login/pairing is performed by these code changes. Existing production data and volumes remain untouched. Keep Auto Deploy disabled until rollout is agreed.

@@ -1,13 +1,19 @@
 {
-  "image": "ghcr.io/trovendev/trovenwpp@sha256:57979a12efc497f96bb4b35ec4220e171d9bdba8ffb257c746386c15876a695f",
-  "sourceCommit": "e00dca7d0ba3bf3ed81115c0f5cb227633d442d9",
-  "workflow": "https://github.com/TrovenDev/trovenwpp/actions/runs/48776699846",
+  "trovenRelease": "0.2",
+  "image": "ghcr.io/trovendev/trovenwpp@sha256:b9223cc890cf8636215a10c4bfb3043d011afbecd0b23f9add2812f73bc3f25b",
+  "sourceCommit": "43512ade6da3fc248c34efe4819437e81441ccd2",
+  "workflow": "https://github.com/TrovenDev/trovenwpp/actions/runs/48786652917",
   "buildConclusion": "success",
-  "buildDuration": "8m54s",
   "anonymousManifestAccessVerified": true,
   "evolution": "2.4.0-rc2",
   "baileys": "7.0.0-rc.9",
-  "platforms": ["linux/amd64", "linux/arm64"],
+  "platforms": [
+    "linux/amd64",
+    "linux/arm64"
+  ],
+  "authentication": "local API key; no external activation at startup",
+  "retainedRestOperations": 188,
+  "isolatedFreshDatabaseSmoke": "passed: startup, auth, UI, docs, instance lifecycle, webhook persistence, MCP initialize",
   "vpsDeploymentPerformed": false,
   "liveWhatsAppValidation": "pending"
 }

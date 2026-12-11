@@ -1,7 +1,7 @@
 # Production: pull the verified release image; never compile on the Dokploy VPS.
 services:
   evolution-api:
-    image: ghcr.io/trovendev/trovenwpp@sha256:57979a12efc497f96bb4b35ec4220e171d9bdba8ffb257c746386c15876a695f
+    image: ghcr.io/trovendev/trovenwpp@sha256:b9223cc890cf8636215a10c4bfb3043d011afbecd0b23f9add2812f73bc3f25b
     pull_policy: always
     restart: unless-stopped
     # Runtime protection for the shared 4 GB VPS; does not limit image builds.
@@ -16,6 +16,9 @@ services:
       - "8080"
     volumes:
       - troven-instances:/evolution/instances
+    # Dokploy writes Environment to .env; pass optional integration settings too.
+    env_file:
+      - .env
     environment:
       NODE_OPTIONS: --max-old-space-size=512
       SERVER_URL: ${SERVER_URL:-https://wpp.troven.com.br}
@@ -45,9 +48,9 @@ services:
       CACHE_REDIS_PREFIX_KEY: trovenwpp
       CACHE_REDIS_SAVE_INSTANCES: "true"
       CACHE_LOCAL_ENABLED: "false"
-      CHATWOOT_ENABLED: "false"
-      TYPEBOT_ENABLED: "false"
-      S3_ENABLED: "false"
+      CHATWOOT_ENABLED: ${CHATWOOT_ENABLED:-false}
+      TYPEBOT_ENABLED: ${TYPEBOT_ENABLED:-false}
+      S3_ENABLED: ${S3_ENABLED:-false}
       LOG_LEVEL: ERROR,WARN,INFO,LOG
       LOG_BAILEYS: error
       DEL_INSTANCE: "false"

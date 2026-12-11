@@ -1,3 +1,5 @@
+TROVEN 0.2: use the existing GitHub/main service and ./docker-compose.yml. The verified ready image is pinned in RELEASE.json; no source compilation runs on the VPS. Keep the same Environment, wpp.troven.com.br, service port 8080 and volumes. No new required variables. Optional integration values from Environment pass through .env; CHATWOOT_ENABLED, TYPEBOT_ENABLED and S3_ENABLED default false. After an agreed manual deployment, open /manager/ and /docs/; MCP is /mcp with the same apikey header. Fresh-database startup without external activation passed in CI. Live WhatsApp validation remains pending. No deployment performed.
+
 TROVEN WPP — MAIN / PREBUILT PRODUCTION IMAGE
 
 Use the existing NEW TrovenWPP service in Dokploy. Source remains GitHub, TrovenDev/trovenwpp, branch main. Compose path: ./docker-compose.yml. Keep Environment, domain wpp.troven.com.br (evolution-api port 8080) and named volumes unchanged. Do not create another project or delete volumes. Keep Auto Deploy disabled during validation.
