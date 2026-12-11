@@ -17,3 +17,5 @@ Additive Prisma migrations create TrovenBootstrap, TrovenUser and TrovenSession 
 
 VISUALS
 Original Troven SVG illustration; no Storyset asset or license dependency. The login brand-credit link was removed. Required component/provenance notices remain in the collapsed Settings > Sobre e licencas section and distributed license files.
+
+RELEASE VALIDATION: workflow 48800117206 passed. The real PostgreSQL/image test verified bootstrap, login, shared-instance access, member management denial, disabled-session rejection, persistence across actual API container restart and logout revocation. The session is additionally bound to a digest of the password hash to invalidate a stale login completing concurrently with a reset. MySQL migration is supplied but was not runtime-tested. Production deployment and real WhatsApp testing were not performed.

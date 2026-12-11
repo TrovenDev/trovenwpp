@@ -1,0 +1,36 @@
+TROVEN WPP - CONTAS DA EQUIPE
+
+Aplicar somente depois da revisao da release e da implantacao manual combinada.
+
+No servico Troven WPP existente:
+- Origem: GitHub / TrovenDev/trovenwpp / main.
+- Compose: ./docker-compose.yml.
+- Dominio: wpp.troven.com.br, servico evolution-api, porta 8080.
+- Mantenha o Environment atual. Nenhuma variavel nova obrigatoria.
+- SERVER_URL precisa continuar https://wpp.troven.com.br.
+- Preserve os volumes e as credenciais de banco. Mantenha Auto Deploy desativado.
+
+Antes da implantacao, tenha backup consistente do banco e dos volumes de sessoes,
+alem da referencia da imagem anterior. O deploy executa migracoes aditivas para
+criar as tabelas de contas/sessoes; nao remove instancias ou mensagens existentes.
+O Compose baixa a imagem pronta, sem compilar o projeto na VPS.
+
+Primeiro acesso apos implantar a release de contas:
+1. Abra https://wpp.troven.com.br/manager/.
+2. Preencha seu nome, e-mail e uma senha de 12 a 128 caracteres.
+3. No campo Chave atual da API, use o valor de AUTHENTICATION_API_KEY que ja esta
+   no Environment do Dokploy. Nao troque nem publique essa chave.
+4. Clique em Criar administrador. Esse cadastro inicial so pode acontecer uma vez.
+5. Depois, use Equipe > Criar conta para cadastrar administradores ou membros.
+
+Os acessos seguintes usam e-mail e senha. A sessao dura ate 30 dias e continua
+apos recarregar ou reiniciar a aplicacao. Sair encerra o acesso deste navegador.
+Todas as contas compartilham as instancias. Membros nao gerenciam contas.
+Cada pessoa pode alterar a propria senha em Configuracoes > Minha senha.
+
+API externa, documentacao e MCP continuam usando o cabecalho apikey nas chamadas.
+O login por conta pertence ao painel; nao muda os clientes de API existentes.
+
+Reversao: restaure a referencia da imagem anterior no mesmo projeto e preserve
+os volumes. A imagem anterior ignora as novas tabelas; nao apague as tabelas para
+reverter. Confira RELEASE.json para identificar a imagem verificada atual.
