@@ -1,7 +1,7 @@
 # Production: pull the verified release image; never compile on the Dokploy VPS.
 services:
   evolution-api:
-    image: ghcr.io/trovendev/trovenwpp@sha256:87a03354b9eccde57be38a5595b621b3b9247a39d8e03bb1a20893a2b994c168
+    image: ghcr.io/trovendev/trovenwpp@sha256:6f8be7de7fa5279c79a4ef063307ce03ff45be1abc21a1b36057425053f962fc
     pull_policy: always
     restart: unless-stopped
     # Runtime protection for the shared 4 GB VPS; does not limit image builds.
