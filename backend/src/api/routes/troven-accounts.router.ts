@@ -242,6 +242,8 @@ export function buildTrovenAccountsRouter({
       if (!can(user, rule[2], rule[3]))
         return res.status(403).json({ message: 'Você não tem permissão para esta operação.' });
       req.headers.apikey = apiKey;
+      // Archiving and marking as unread from the console never touch the phone, whatever the browser sends.
+      if (/^\/chat\/(archiveChat|markChatUnread)\//.test(req.path)) req.body = { ...req.body, panelOnly: true };
       const full = hasFullAccess(user);
       // Creation accepts many settings at once: limited users may only send what they are allowed to configure.
       if (!full && req.path === '/instance/create') {

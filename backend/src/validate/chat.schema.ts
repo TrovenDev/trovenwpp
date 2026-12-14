@@ -90,6 +90,7 @@ export const archiveChatSchema: JSONSchema7 = {
   type: 'object',
   properties: {
     chat: { type: 'string' },
+    panelOnly: { type: 'boolean' },
     lastMessage: {
       type: 'object',
       properties: {
@@ -149,6 +150,7 @@ export const markChatUnreadSchema: JSONSchema7 = {
   type: 'object',
   properties: {
     chat: { type: 'string' },
+    panelOnly: { type: 'boolean' },
     lastMessage: {
       type: 'object',
       properties: {

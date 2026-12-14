@@ -937,21 +937,6 @@ export class BaileysStartupService extends ChannelStartupService {
     }
   }
 
-  private contactsResynced = false;
-  // Asks the phone for its address book again (once per server run), so names saved before are filled in.
-  public async resyncContacts() {
-    if (this.contactsResynced || this.connectionStatus?.state !== 'open') return false;
-    this.contactsResynced = true;
-    try {
-      await this.client.authState.keys.set({ 'app-state-sync-version': { critical_unblock_low: null } });
-      await this.client.resyncAppState(['critical_unblock_low'], true);
-      return true;
-    } catch (error) {
-      this.logger.warn(`Address book was not synchronised: ${error?.message ?? error}`);
-      return false;
-    }
-  }
-
   private readonly contactHandle = {
     'contacts.upsert': async (contacts: Contact[]) => {
       try {
@@ -4363,18 +4348,6 @@ export class BaileysStartupService extends ChannelStartupService {
         markedChatUnread: false,
         message: ['An error occurred while marked unread the chat. Open a calling.', error.toString()],
       });
-    }
-  }
-
-  // Returns false when the phone could not be updated (for example, while disconnected).
-  public async deleteChatOnPhone(remoteJid: string) {
-    try {
-      const { key, messageTimestamp } = await this.getLastMessage(remoteJid);
-      await this.client.chatModify({ delete: true, lastMessages: [{ key, messageTimestamp }] }, remoteJid);
-      return true;
-    } catch (error) {
-      this.logger.warn(`Chat ${remoteJid} was not deleted on the phone: ${error?.message ?? error}`);
-      return false;
     }
   }
 

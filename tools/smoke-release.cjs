@@ -63,6 +63,10 @@ async function call(path, method = 'GET', body, authenticated = true) {
   const people = await call('/chat/resolveContacts/' + encodeURIComponent(name), 'POST', { jids: ['5511999999999@s.whatsapp.net', '123456789012345@lid'] });
   assert.equal(people.response.status, 200, people.text);
   assert.deepEqual(JSON.parse(people.text).map((item) => item.phone), ['5511999999999', null]);
+  const archived = await call('/chat/archiveChat/' + encodeURIComponent(name), 'POST', { chat: '5511999999999', archive: true, panelOnly: true });
+  assert.equal(archived.response.status, 201, archived.text);
+  const unread = await call('/chat/markChatUnread/' + encodeURIComponent(name), 'POST', { chat: '5511999999999', panelOnly: true });
+  assert.equal(unread.response.status, 201, unread.text);
   const erased = await call('/chat/deleteChat/' + encodeURIComponent(name), 'DELETE', { chat: '5511999999999' });
   assert.equal(erased.response.status, 200, erased.text); assert.equal(JSON.parse(erased.text).deletedOnPhone, false);
   const removed = await call('/instance/delete/' + encodeURIComponent(name), 'DELETE');

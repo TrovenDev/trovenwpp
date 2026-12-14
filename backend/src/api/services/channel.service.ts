@@ -1018,6 +1018,14 @@ export class ChannelStartupService {
     });
   }
 
+  public async setChatUnread(remoteJid: string) {
+    await this.prismaRepository.chat.upsert({
+      where: { instanceId_remoteJid: { instanceId: this.instanceId, remoteJid } },
+      update: { unreadMessages: 1 },
+      create: { instanceId: this.instanceId, remoteJid, unreadMessages: 1 },
+    });
+  }
+
   // Removes a conversation from this server: its messages (status and media rows cascade) and the chat itself.
   public async deleteChatData(remoteJid: string) {
     const { count } = await this.prismaRepository.message.deleteMany({

@@ -41,10 +41,20 @@ export class ChatController {
   }
 
   public async archiveChat({ instanceName }: InstanceDto, data: ArchiveChatDto) {
+    if (data.panelOnly) {
+      const chatId = createJid(data.chat);
+      await this.waMonitor.waInstances[instanceName].setChatArchived(chatId, data.archive);
+      return { chatId, archived: data.archive };
+    }
     return await this.waMonitor.waInstances[instanceName].archiveChat(data);
   }
 
   public async markChatUnread({ instanceName }: InstanceDto, data: MarkChatUnreadDto) {
+    if (data.panelOnly) {
+      const chatId = createJid(data.chat);
+      await this.waMonitor.waInstances[instanceName].setChatUnread(chatId);
+      return { chatId, markedChatUnread: true };
+    }
     return await this.waMonitor.waInstances[instanceName].markChatUnread(data);
   }
 
@@ -57,20 +67,15 @@ export class ChatController {
   }
 
   public async resolveContacts({ instanceName }: InstanceDto, data: ResolveContactsDto) {
-    const channel = this.waMonitor.waInstances[instanceName];
-    const contacts = await channel.resolveContacts(data.jids);
-    // Not awaited: the names arrive later, as the phone answers.
-    if (contacts.some((contact) => !contact.name)) channel.resyncContacts?.();
-    return contacts;
+    return await this.waMonitor.waInstances[instanceName].resolveContacts(data.jids);
   }
 
   public async deleteChat({ instanceName }: InstanceDto, data: DeleteChatDto) {
     const channel = this.waMonitor.waInstances[instanceName];
     const chatId = createJid(data.chat);
-    // The phone is updated first: it needs the last stored message.
-    const deletedOnPhone = channel.deleteChatOnPhone ? await channel.deleteChatOnPhone(chatId) : false;
+    // Server data only. Changing chats on the phone can make WhatsApp log out every linked device.
     const deletedMessages = await channel.deleteChatData(chatId);
-    return { chatId, deletedMessages, deletedOnPhone };
+    return { chatId, deletedMessages, deletedOnPhone: false };
   }
 
   public async fetchProfilePicture({ instanceName }: InstanceDto, data: NumberDto) {

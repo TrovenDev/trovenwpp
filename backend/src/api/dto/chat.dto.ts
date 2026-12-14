@@ -83,6 +83,7 @@ export class ArchiveChatDto {
   lastMessage?: LastMessage;
   chat?: string;
   archive: boolean;
+  panelOnly?: boolean;
 }
 
 export class SearchMessagesDto {
@@ -105,6 +106,7 @@ export class DeleteChatDto {
 export class MarkChatUnreadDto {
   lastMessage?: LastMessage;
   chat?: string;
+  panelOnly?: boolean;
 }
 
 export class PrivacySettingDto {

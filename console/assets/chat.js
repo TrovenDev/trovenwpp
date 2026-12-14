@@ -1105,27 +1105,25 @@ window.Chat = (() => {
     }, 'Mensagem apagada.');
   }
   async function archive(chat) {
-    if (!online()) return notify('Conecte o WhatsApp para arquivar.', true);
     await act(async () => {
       await api('/chat/archiveChat', 'POST', {chat: chat.remoteJid, archive: !chat.archived});
       chat.archived = !chat.archived; renderHead();
       if (chat.archived) closeConversation();
-    }, chat.archived ? 'Conversa desarquivada.' : 'Conversa arquivada.');
+    }, chat.archived ? 'Conversa desarquivada no painel.' : 'Conversa arquivada no painel.');
   }
   async function markUnread(chat) {
-    if (!online()) return notify('Conecte o WhatsApp para marcar como não lida.', true);
-    await act(async () => { await api('/chat/markChatUnread', 'POST', {chat: chat.remoteJid}); closeConversation(); }, 'Marcada como não lida.');
+    await act(async () => { await api('/chat/markChatUnread', 'POST', {chat: chat.remoteJid}); closeConversation(); }, 'Marcada como não lida no painel.');
   }
   async function removeChat(chat) {
-    const text = 'As mensagens com ' + titleOf(chat) + ' são apagadas do painel' + (online() ? ' e a conversa sai do WhatsApp deste número. A outra pessoa continua com a cópia dela.' : '. Como a instância está desconectada, a conversa continua no celular.') + ' Não dá para desfazer.';
+    const text = 'As mensagens com ' + titleOf(chat) + ' são apagadas só do painel. No celular a conversa continua como está. Não dá para desfazer.';
     if (!await confirmAction({title: 'Excluir conversa?', text, confirm: 'Excluir conversa'})) return;
     const owner = state;
     await act(async () => {
-      const result = await api('/chat/deleteChat', 'DELETE', {chat: chat.remoteJid});
+      await api('/chat/deleteChat', 'DELETE', {chat: chat.remoteJid});
       if (!alive(owner)) return;
       owner.chats = owner.chats.filter(item => item.remoteJid !== chat.remoteJid);
       closeConversation();
-      notify(result?.deletedOnPhone ? 'Conversa excluída.' : 'Conversa excluída do painel. No celular ela continua.', !result?.deletedOnPhone);
+      notify('Conversa excluída do painel.');
     });
   }
   function openNew() {
