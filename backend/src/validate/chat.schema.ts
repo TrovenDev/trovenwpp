@@ -170,7 +170,11 @@ export const markChatUnreadSchema: JSONSchema7 = {
       ...isNotEmpty('messageTimestamp'),
     },
   },
-  required: ['lastMessage'],
+  // The phone needs the last message; marking only in the panel needs just the chat.
+  anyOf: [
+    { required: ['lastMessage'] },
+    { required: ['chat', 'panelOnly'], properties: { panelOnly: { type: 'boolean', enum: [true] } } },
+  ],
 };
 
 export const deleteMessageSchema: JSONSchema7 = {
