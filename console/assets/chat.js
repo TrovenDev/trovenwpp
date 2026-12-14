@@ -145,9 +145,12 @@ window.Chat = (() => {
   function titleOf(chat) {
     const jid = chat.remoteJid;
     if (isGroup(jid)) return state.groups.get(jid) || chat.chatName || 'Grupo ' + digitsOf(jid).slice(-4);
+    const person = state.people.get(digitsOf(jid));
+    if (person?.name) return person.name;
+    if (person?.phone) return formatNumber(person.phone);
     const name = chat.pushName;
     const own = chat.lastMessage?.key?.fromMe && !chat.isSaved;
-    if (!name || own || name === 'Você' || name === digitsOf(jid)) return formatNumber(jid);
+    if (!usableName(name) || own) return formatNumber(jid);
     return name;
   }
   const secondsOf = value => Number(value?.low ?? value) || 0;
@@ -182,6 +185,27 @@ window.Chat = (() => {
     if (!alive(owner)) return;
     state.chats = (Array.isArray(rows) ? rows : []).filter(chat => chat.remoteJid && chat.remoteJid !== 'status@broadcast' && !chat.remoteJid.endsWith('@newsletter') && !chat.remoteJid.endsWith('@broadcast'));
     state.loaded = true; renderList(); renderHead();
+    resolvePeople(state.chats.map(chat => chat.remoteJid).filter(jid => !isGroup(jid)));
+  }
+  // Asks the server who is behind each id. Ids without a name are asked again later: the phone may still send it.
+  async function resolvePeople(jids) {
+    const owner = state, now = Date.now();
+    const wanted = [...new Set(jids.filter(jid => jid && !isGroup(jid) && !(owner.asked.get(jid) > now)))].slice(0, 400);
+    if (!wanted.length) return;
+    for (const jid of wanted) owner.asked.set(jid, now + 45000);
+    try {
+      const rows = await request('/chat/resolveContacts/' + encodeURIComponent(owner.name), 'POST', {jids: wanted}, 30000);
+      if (!alive(owner)) return;
+      let changed = false;
+      for (const row of rows || []) {
+        if (row.name) owner.asked.set(row.jid, now + 600000);
+        if (!row.name && !row.phone) continue;
+        const before = JSON.stringify(owner.people.get(digitsOf(row.jid)));
+        const person = learn([row.jid, row.phone && row.phone + '@s.whatsapp.net'].filter(Boolean), {name: row.name, phone: row.phone && row.phone + '@s.whatsapp.net', strong: true});
+        if (JSON.stringify(person) !== before) changed = true;
+      }
+      if (changed) { renderList(); renderHead(); if (owner.jid && owner.ready) renderMessages(); }
+    } catch { /* The list keeps the numbers. */ }
   }
   async function loadGroups() {
     const owner = state;
@@ -228,6 +252,7 @@ window.Chat = (() => {
         return {jid: item.id, phone};
       });
       owner.elements.clear(); renderMessages();
+      resolvePeople(owner.participants.map(item => item.jid));
     } catch { /* Without the member list, names come from the messages themselves. */ }
   }
   const search = body => api('/chat/searchMessages', 'POST', body, 30000).then(rows => Array.isArray(rows) ? rows : []);
@@ -391,7 +416,7 @@ window.Chat = (() => {
   /* ---------- Open conversation ---------- */
   const currentChat = () => state.chats.find(chat => chat.remoteJid === state.jid) || (state.jid ? {remoteJid: state.jid, unreadCount: 0} : null);
   function renderHead() {
-    const chat = currentChat(); if (!chat) return;
+    const chat = currentChat(); if (!chat || !ui) return;
     const title = titleOf(chat);
     const signature = JSON.stringify([chat.remoteJid, title, chat.profilePicUrl, chat.archived]);
     if (signature === state.headSignature) return;
@@ -583,6 +608,8 @@ window.Chat = (() => {
     }
     if (isGroup(state.jid)) for (const record of records) if (!record.key.fromMe && usableName(record.pushName)) learn(senderIds(record), {name: record.pushName});
     state.reactions = reactions;
+    if (isGroup(state.jid)) resolvePeople(records.flatMap(record => record.key.fromMe ? [] : senderIds(record).slice(0, 1))
+      .concat(records.flatMap(record => read(record).info?.mentionedJid || [])));
     const stick = forceBottom || atBottom();
     const nodes = [], used = new Set();
     let lastDay = '';
@@ -595,7 +622,7 @@ window.Chat = (() => {
         nodes.push(state.elements.get('day:' + label).element);
       }
       const list = [...(reactions.get(id)?.entries() || [])];
-      const signature = JSON.stringify([record.message, statuses(record), list, record.key.deleted, state.messages.has(content.info?.stanzaId), isGroup(state.jid) && author(record)]);
+      const signature = JSON.stringify([record.message, statuses(record), list, record.key.deleted, state.messages.has(content.info?.stanzaId), isGroup(state.jid) && author(record), withNames(content.text || "")]);
       let entry = state.elements.get(id);
       if (!entry || entry.signature !== signature) {
         const element = messageElement(record, content, list);
@@ -1109,7 +1136,7 @@ window.Chat = (() => {
   function open(name) {
     if (state?.name !== name) {
       reset();
-      state = {name, chats: [], loaded: false, filter: 'all', query: '', limit: 100, jid: null, messages: new Map(), elements: new Map(), groups: new Map(), media: new Map(), people: new Map(), participants: [], mentions: [], found: []};
+      state = {name, chats: [], loaded: false, filter: 'all', query: '', limit: 100, jid: null, messages: new Map(), elements: new Map(), groups: new Map(), media: new Map(), people: new Map(), asked: new Map(), participants: [], mentions: [], found: []};
       build(); renderList(); toggleSend();
     }
     ui.create.hidden = !can('messages'); renderComposerState(); poll();

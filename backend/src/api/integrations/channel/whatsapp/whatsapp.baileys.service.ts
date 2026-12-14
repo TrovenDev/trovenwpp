@@ -923,6 +923,35 @@ export class BaileysStartupService extends ChannelStartupService {
     }
   }
 
+  public async alternateJid(jid: string): Promise<string | null> {
+    try {
+      const mapping = this.client?.signalRepository?.lidMapping;
+      const other = jid.endsWith('@lid')
+        ? await mapping?.getPNForLID(jid)
+        : jid.endsWith('@s.whatsapp.net')
+          ? await mapping?.getLIDForPN(jid)
+          : null;
+      return other ? other.replace(/:\d+(?=@)/, '') : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private contactsResynced = false;
+  // Asks the phone for its address book again (once per server run), so names saved before are filled in.
+  public async resyncContacts() {
+    if (this.contactsResynced || this.connectionStatus?.state !== 'open') return false;
+    this.contactsResynced = true;
+    try {
+      await this.client.authState.keys.set({ 'app-state-sync-version': { critical_unblock_low: null } });
+      await this.client.resyncAppState(['critical_unblock_low'], true);
+      return true;
+    } catch (error) {
+      this.logger.warn(`Address book was not synchronised: ${error?.message ?? error}`);
+      return false;
+    }
+  }
+
   private readonly contactHandle = {
     'contacts.upsert': async (contacts: Contact[]) => {
       try {
@@ -938,6 +967,20 @@ export class BaileysStartupService extends ChannelStartupService {
 
           if (this.configService.get<Database>('DATABASE').SAVE_DATA.CONTACTS)
             await this.prismaRepository.contact.createMany({ data: contactsRaw, skipDuplicates: true });
+
+          if (this.configService.get<Database>('DATABASE').SAVE_DATA.CONTACTS) {
+            for (const contact of contacts as any[]) {
+              const saved = contact?.name || contact?.verifiedName;
+              if (!saved) continue;
+              await this.prismaRepository.contact.updateMany({
+                where: {
+                  instanceId: this.instanceId,
+                  remoteJid: { in: [contact.id, contact.lid, contact.phoneNumber].filter(Boolean) },
+                },
+                data: { pushName: saved },
+              });
+            }
+          }
 
           const usersContacts = contactsRaw.filter((c) => c.remoteJid.includes('@s.whatsapp'));
           if (usersContacts) {
@@ -1734,7 +1777,10 @@ export class BaileysStartupService extends ChannelStartupService {
               await this.prismaRepository.contact.upsert({
                 where: { remoteJid_instanceId: { remoteJid: contactRaw.remoteJid, instanceId: contactRaw.instanceId } },
                 create: contactRaw,
-                update: contactRaw,
+                update: {
+                  ...contactRaw,
+                  pushName: /[^+\d\s().-]/.test(contact.pushName ?? '') ? undefined : contactRaw.pushName || undefined,
+                },
               });
 
             continue;

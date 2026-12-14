@@ -126,6 +126,15 @@ export const searchMessagesSchema: JSONSchema7 = {
   },
 };
 
+export const resolveContactsSchema: JSONSchema7 = {
+  $id: v4(),
+  type: 'object',
+  properties: {
+    jids: { type: 'array', minItems: 1, maxItems: 500, items: { type: 'string', minLength: 1, maxLength: 100 } },
+  },
+  required: ['jids'],
+};
+
 export const deleteChatSchema: JSONSchema7 = {
   $id: v4(),
   type: 'object',

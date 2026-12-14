@@ -42,7 +42,7 @@ async function call(path, method = 'GET', body, authenticated = true) {
   assert.equal(spec.response.status, 200);
   assert.equal(JSON.parse(spec.text).info.title, 'Troven WPP API');
   const catalog = JSON.parse((await call('/docs/catalog.json')).text);
-  assert.equal(catalog.operations.length, 190);
+  assert.equal(catalog.operations.length, 191);
   const name = 'Troven smoke isolated';
   const created = await call('/instance/create', 'POST', { instanceName: name, integration: 'WHATSAPP-BAILEYS', qrcode: false });
   assert.equal(created.response.status, 201, created.text);
@@ -60,6 +60,9 @@ async function call(path, method = 'GET', body, authenticated = true) {
     const found = await call('/chat/searchMessages/' + encodeURIComponent(name), 'POST', body);
     assert.equal(found.response.status, 200, found.text); assert.deepEqual(JSON.parse(found.text), []);
   }
+  const people = await call('/chat/resolveContacts/' + encodeURIComponent(name), 'POST', { jids: ['5511999999999@s.whatsapp.net', '123456789012345@lid'] });
+  assert.equal(people.response.status, 200, people.text);
+  assert.deepEqual(JSON.parse(people.text).map((item) => item.phone), ['5511999999999', null]);
   const erased = await call('/chat/deleteChat/' + encodeURIComponent(name), 'DELETE', { chat: '5511999999999' });
   assert.equal(erased.response.status, 200, erased.text); assert.equal(JSON.parse(erased.text).deletedOnPhone, false);
   const removed = await call('/instance/delete/' + encodeURIComponent(name), 'DELETE');
@@ -88,5 +91,5 @@ async function call(path, method = 'GET', body, authenticated = true) {
   assert.equal((await account('/me','GET',undefined,memberCookie)).status,401);
   fs.mkdirSync('validation',{recursive:true});fs.writeFileSync(sessionFile,JSON.stringify({cookie}),{mode:0o600});
   console.log('PASS: real database first-admin creation, account login, shared instances, member management denied and disable revokes sessions.');
-  console.log('PASS: fresh DB startup without activation, API auth, Troven/Lucide UI, 190-route docs, instance create/delete, webhook persistence and MCP initialize. No WhatsApp account paired.');
+  console.log('PASS: fresh DB startup without activation, API auth, Troven/Lucide UI, 191-route docs, instance create/delete, webhook persistence and MCP initialize. No WhatsApp account paired.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

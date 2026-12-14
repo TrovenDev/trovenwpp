@@ -4,6 +4,7 @@ import {
   BlockUserDto,
   DecryptPollVoteDto,
   DeleteChatDto,
+  ResolveContactsDto,
   SearchMessagesDto,
   DeleteMessage,
   getBase64FromMediaMessageDto,
@@ -42,6 +43,7 @@ import {
   profileSchema,
   profileStatusSchema,
   readMessageSchema,
+  resolveContactsSchema,
   updateMessageSchema,
   whatsappNumberSchema,
 } from '@validate/validate.schema';
@@ -195,6 +197,16 @@ export class ChatRouter extends RouterBroker {
           schema: messageValidateSchema,
           ClassRef: Query<Message>,
           execute: (instance, data) => chatController.fetchMessages(instance, data),
+        });
+
+        return res.status(HttpStatus.OK).json(response);
+      })
+      .post(this.routerPath('resolveContacts'), ...guards, async (req, res) => {
+        const response = await this.dataValidate<ResolveContactsDto>({
+          request: req,
+          schema: resolveContactsSchema,
+          ClassRef: ResolveContactsDto,
+          execute: (instance, data) => chatController.resolveContacts(instance, data),
         });
 
         return res.status(HttpStatus.OK).json(response);

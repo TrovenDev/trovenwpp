@@ -3,6 +3,7 @@ import {
   BlockUserDto,
   DecryptPollVoteDto,
   DeleteChatDto,
+  ResolveContactsDto,
   SearchMessagesDto,
   DeleteMessage,
   getBase64FromMediaMessageDto,
@@ -53,6 +54,14 @@ export class ChatController {
 
   public async searchMessages({ instanceName }: InstanceDto, data: SearchMessagesDto) {
     return await this.waMonitor.waInstances[instanceName].searchMessages(data);
+  }
+
+  public async resolveContacts({ instanceName }: InstanceDto, data: ResolveContactsDto) {
+    const channel = this.waMonitor.waInstances[instanceName];
+    const contacts = await channel.resolveContacts(data.jids);
+    // Not awaited: the names arrive later, as the phone answers.
+    if (contacts.some((contact) => !contact.name)) channel.resyncContacts?.();
+    return contacts;
   }
 
   public async deleteChat({ instanceName }: InstanceDto, data: DeleteChatDto) {

@@ -235,6 +235,13 @@ export default {
     },
     {
       "method": "POST",
+      "path": "/chat/resolveContacts/:instanceName",
+      "schema": "resolveContactsSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
       "path": "/chat/searchMessages/:instanceName",
       "schema": "searchMessagesSchema",
       "guarded": true,

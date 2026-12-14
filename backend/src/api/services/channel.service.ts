@@ -898,6 +898,84 @@ export class ChannelStartupService {
     return [];
   }
 
+  // Who is behind each id: the best known name and the phone number, also for hidden (@lid) ids.
+  public async resolveContacts(jids: string[]) {
+    const ids = [...new Set(jids)];
+    const aliases = new Map(ids.map((jid) => [jid, new Set([jid])]));
+    for (const jid of ids) {
+      const other = await this.alternateJid(jid);
+      if (other) aliases.get(jid).add(other);
+    }
+    const known = [...new Set([...aliases.values()].flatMap((set) => [...set]))];
+    const seen = await this.messageSenders(known);
+    // Messages also tell which hidden id belongs to which phone.
+    for (const row of seen) {
+      for (const pair of [
+        [row.participant, row.participantAlt],
+        [row.remoteJid, row.remoteJidAlt],
+      ]) {
+        const [first, second] = pair;
+        if (!first || !second || first.endsWith('@g.us')) continue;
+        for (const set of aliases.values()) if (set.has(first) || set.has(second)) set.add(first).add(second);
+      }
+    }
+    const all = [...new Set([...aliases.values()].flatMap((set) => [...set]))];
+    const where = { instanceId: this.instanceId, remoteJid: { in: all } };
+    const [contacts, chats] = await Promise.all([
+      this.prismaRepository.contact.findMany({ where, select: { remoteJid: true, pushName: true } }),
+      this.prismaRepository.chat.findMany({ where, select: { remoteJid: true, name: true } }),
+    ]);
+    const usable = (name: string) => !!name && name !== 'Você' && !/^[+\d\s().-]+$/.test(name);
+    return ids.map((jid) => {
+      const set = aliases.get(jid);
+      const sent = seen.find((row) => {
+        if (row.fromMe === 'true' || !usable(row.pushName)) return false;
+        const sender = row.participant ? [row.participant, row.participantAlt] : [row.remoteJid, row.remoteJidAlt];
+        return sender.some((id) => id && set.has(id));
+      });
+      const name =
+        contacts.find((c) => set.has(c.remoteJid) && usable(c.pushName))?.pushName ??
+        chats.find((c) => set.has(c.remoteJid) && usable(c.name))?.name ??
+        sent?.pushName ??
+        null;
+      const phone = [...set].find((id) => id.endsWith('@s.whatsapp.net'))?.split(/[:@]/)[0] ?? null;
+      return { jid, name, phone };
+    });
+  }
+
+  // Overridden by channels that keep a map between phone numbers and hidden ids.
+  public async alternateJid(_jid: string): Promise<string | null> {
+    return null;
+  }
+
+  private async messageSenders(jids: string[]) {
+    if (!jids.length) return [];
+    type Sender = {
+      pushName: string;
+      fromMe: string;
+      remoteJid: string;
+      remoteJidAlt: string;
+      participant: string;
+      participantAlt: string;
+    };
+    const list = Prisma.join(jids);
+    if (this.configService.get<Database>('DATABASE').PROVIDER === 'mysql') {
+      const field = (name: string) => Prisma.raw(`JSON_UNQUOTE(JSON_EXTRACT(\`key\`, '$.${name}'))`);
+      return await this.prismaRepository.$queryRaw<Sender[]>`
+        SELECT pushName, ${field('fromMe')} AS fromMe, ${field('remoteJid')} AS remoteJid, ${field('remoteJidAlt')} AS remoteJidAlt,
+          ${field('participant')} AS participant, ${field('participantAlt')} AS participantAlt
+        FROM Message WHERE instanceId = ${this.instanceId}
+        AND (${field('participant')} IN (${list}) OR ${field('participantAlt')} IN (${list}) OR ${field('remoteJid')} IN (${list}) OR ${field('remoteJidAlt')} IN (${list}))
+        ORDER BY messageTimestamp DESC LIMIT 5000`;
+    }
+    return await this.prismaRepository.$queryRaw<Sender[]>`
+      SELECT "pushName", "key"->>'fromMe' AS "fromMe", "key"->>'remoteJid' AS "remoteJid", "key"->>'remoteJidAlt' AS "remoteJidAlt",
+        "key"->>'participant' AS "participant", "key"->>'participantAlt' AS "participantAlt"
+      FROM "Message" WHERE "instanceId" = ${this.instanceId}
+      AND ("key"->>'participant' IN (${list}) OR "key"->>'participantAlt' IN (${list}) OR "key"->>'remoteJid' IN (${list}) OR "key"->>'remoteJidAlt' IN (${list}))
+      ORDER BY "messageTimestamp" DESC LIMIT 5000`;
+  }
+
   // Finds messages by text (case-insensitive) and/or by a time window, newest first.
   public async searchMessages(query: SearchMessagesDto) {
     const jid = query.remoteJid ? createJid(query.remoteJid) : null;

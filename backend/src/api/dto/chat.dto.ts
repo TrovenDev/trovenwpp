@@ -94,6 +94,10 @@ export class SearchMessagesDto {
   limit?: number;
 }
 
+export class ResolveContactsDto {
+  jids: string[];
+}
+
 export class DeleteChatDto {
   chat: string;
 }
