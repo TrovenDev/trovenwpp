@@ -493,12 +493,21 @@
 </div>
 
 <dialog id="chat-new-dialog">
-  <form id="chat-new-form" method="dialog" novalidate>
+  <form id="chat-new-form" class="dialog" method="dialog" novalidate>
     <header class="dialog-head"><h2>Nova conversa</h2></header>
     <div class="dialog-body">
       <div class="field"><label for="chat-new-number">Número do WhatsApp</label><input id="chat-new-number" inputmode="tel" autocomplete="off" placeholder="5511999999999" aria-describedby="chat-new-error"><small class="hint">DDI + DDD + número.</small><small id="chat-new-error" class="field-error"></small></div>
     </div>
     <footer class="dialog-foot"><button value="cancel" class="btn btn-secondary">Cancelar</button><button value="ok" class="btn btn-primary">Abrir conversa</button></footer>
+  </form>
+</dialog>
+
+<dialog id="chat-format-dialog" aria-labelledby="chat-format-title">
+  <form id="chat-format-form" class="dialog" novalidate>
+    <header class="dialog-head"><h2 id="chat-format-title"></h2></header>
+    <div class="dialog-body" id="chat-format-fields"></div>
+    <p id="chat-format-error" class="form-error" role="alert"></p>
+    <footer class="dialog-foot"><button type="button" id="chat-format-cancel" class="btn btn-secondary">Cancelar</button><button type="submit" class="btn btn-primary"><i data-icon="send"></i>Enviar</button></footer>
   </form>
 </dialog>
 

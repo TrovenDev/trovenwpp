@@ -6,6 +6,7 @@ import { ChatwootService } from '@api/integrations/chatbot/chatwoot/services/cha
 import { DifyService } from '@api/integrations/chatbot/dify/services/dify.service';
 import { OpenaiService } from '@api/integrations/chatbot/openai/services/openai.service';
 import { TypebotService } from '@api/integrations/chatbot/typebot/services/typebot.service';
+import { SearchMessagesDto } from '@api/dto/chat.dto';
 import { PrismaRepository, Query } from '@api/repository/repository.service';
 import { eventManager, waMonitor } from '@api/server.module';
 import { Events, wa } from '@api/types/wa.types';
@@ -895,6 +896,40 @@ export class ChannelStartupService {
     }
 
     return [];
+  }
+
+  // Finds messages by text (case-insensitive) and/or by a time window, newest first.
+  public async searchMessages(query: SearchMessagesDto) {
+    const jid = query.remoteJid ? createJid(query.remoteJid) : null;
+    const text = (query.text || '').trim();
+    const pattern = '%' + text.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+    const take = Math.min(Math.max(Number(query.limit) || 50, 1), 100);
+    const skip = (Math.max(Number(query.page) || 1, 1) - 1) * take;
+    const from = Number.isInteger(query.from) ? query.from : null;
+    const to = Number.isInteger(query.to) ? query.to : null;
+    if (this.configService.get<Database>('DATABASE').PROVIDER === 'mysql') {
+      const field = (path: string) => Prisma.raw(`JSON_UNQUOTE(JSON_EXTRACT(message, '$.${path}'))`);
+      const body = Prisma.sql`COALESCE(${field('conversation')}, ${field('extendedTextMessage.text')}, ${field('imageMessage.caption')}, ${field('videoMessage.caption')}, ${field('documentMessage.caption')}, ${field('documentMessage.fileName')}, ${field('documentWithCaptionMessage.message.documentMessage.caption')}, '')`;
+      return await this.prismaRepository.$queryRaw`
+        SELECT id, \`key\`, pushName, messageType, message, messageTimestamp, contextInfo FROM Message
+        WHERE instanceId = ${this.instanceId}
+        ${jid ? Prisma.sql`AND (JSON_UNQUOTE(JSON_EXTRACT(\`key\`, '$.remoteJid')) = ${jid} OR JSON_UNQUOTE(JSON_EXTRACT(\`key\`, '$.remoteJidAlt')) = ${jid})` : Prisma.empty}
+        ${text ? Prisma.sql`AND ${body} LIKE ${pattern}` : Prisma.empty}
+        ${from !== null ? Prisma.sql`AND messageTimestamp >= ${from}` : Prisma.empty}
+        ${to !== null ? Prisma.sql`AND messageTimestamp <= ${to}` : Prisma.empty}
+        AND messageType NOT IN ('reactionMessage', 'protocolMessage')
+        ORDER BY messageTimestamp DESC LIMIT ${take} OFFSET ${skip}`;
+    }
+    const body = Prisma.sql`COALESCE("message"->>'conversation', "message"->'extendedTextMessage'->>'text', "message"->'imageMessage'->>'caption', "message"->'videoMessage'->>'caption', "message"->'documentMessage'->>'caption', "message"->'documentMessage'->>'fileName', "message"->'documentWithCaptionMessage'->'message'->'documentMessage'->>'caption', '')`;
+    return await this.prismaRepository.$queryRaw`
+      SELECT "id", "key", "pushName", "messageType", "message", "messageTimestamp", "contextInfo" FROM "Message"
+      WHERE "instanceId" = ${this.instanceId}
+      ${jid ? Prisma.sql`AND ("key"->>'remoteJid' = ${jid} OR "key"->>'remoteJidAlt' = ${jid})` : Prisma.empty}
+      ${text ? Prisma.sql`AND ${body} ILIKE ${pattern}` : Prisma.empty}
+      ${from !== null ? Prisma.sql`AND "messageTimestamp" >= ${from}` : Prisma.empty}
+      ${to !== null ? Prisma.sql`AND "messageTimestamp" <= ${to}` : Prisma.empty}
+      AND "messageType" NOT IN ('reactionMessage', 'protocolMessage')
+      ORDER BY "messageTimestamp" DESC LIMIT ${take} OFFSET ${skip}`;
   }
 
   public async setChatArchived(remoteJid: string, archived: boolean) {

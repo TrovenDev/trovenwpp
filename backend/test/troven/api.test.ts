@@ -8,7 +8,7 @@ import { apiCatalog, openapi } from '../../src/troven/openapi';
 
 test('all 188 inventoried rc2 REST operations, schemas and guards are retained', () => {
   const baseline = JSON.parse(readFileSync('src/troven/rc2-baseline.json', 'utf8'));
-  const added = ['DELETE /chat/deleteChat/:instanceName'];
+  const added = ['DELETE /chat/deleteChat/:instanceName', 'POST /chat/searchMessages/:instanceName'];
   const retained = apiCatalog.operations.filter((item) => !added.includes(item.method + ' ' + item.path));
   assert.deepEqual({ ...apiCatalog, operations: retained }, baseline);
   assert.equal(apiCatalog.operations.length, 188 + added.length);

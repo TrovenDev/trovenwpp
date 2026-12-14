@@ -3,6 +3,7 @@ import {
   BlockUserDto,
   DecryptPollVoteDto,
   DeleteChatDto,
+  SearchMessagesDto,
   DeleteMessage,
   getBase64FromMediaMessageDto,
   MarkChatUnreadDto,
@@ -48,6 +49,10 @@ export class ChatController {
 
   public async deleteMessage({ instanceName }: InstanceDto, data: DeleteMessage) {
     return await this.waMonitor.waInstances[instanceName].deleteMessage(data);
+  }
+
+  public async searchMessages({ instanceName }: InstanceDto, data: SearchMessagesDto) {
+    return await this.waMonitor.waInstances[instanceName].searchMessages(data);
   }
 
   public async deleteChat({ instanceName }: InstanceDto, data: DeleteChatDto) {

@@ -4,6 +4,7 @@ import {
   BlockUserDto,
   DecryptPollVoteDto,
   DeleteChatDto,
+  SearchMessagesDto,
   DeleteMessage,
   getBase64FromMediaMessageDto,
   MarkChatUnreadDto,
@@ -28,6 +29,7 @@ import {
   contactValidateSchema,
   decryptPollVoteSchema,
   deleteChatSchema,
+  searchMessagesSchema,
   deleteMessageSchema,
   markChatUnreadSchema,
   markMessageAsPlayedSchema,
@@ -193,6 +195,16 @@ export class ChatRouter extends RouterBroker {
           schema: messageValidateSchema,
           ClassRef: Query<Message>,
           execute: (instance, data) => chatController.fetchMessages(instance, data),
+        });
+
+        return res.status(HttpStatus.OK).json(response);
+      })
+      .post(this.routerPath('searchMessages'), ...guards, async (req, res) => {
+        const response = await this.dataValidate<SearchMessagesDto>({
+          request: req,
+          schema: searchMessagesSchema,
+          ClassRef: SearchMessagesDto,
+          execute: (instance, data) => chatController.searchMessages(instance, data),
         });
 
         return res.status(HttpStatus.OK).json(response);

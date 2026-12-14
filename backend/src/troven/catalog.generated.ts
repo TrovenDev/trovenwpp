@@ -235,6 +235,13 @@ export default {
     },
     {
       "method": "POST",
+      "path": "/chat/searchMessages/:instanceName",
+      "schema": "searchMessagesSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "POST",
       "path": "/chat/sendPresence/:instanceName",
       "schema": "presenceSchema",
       "guarded": true,

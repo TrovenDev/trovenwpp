@@ -37,12 +37,14 @@ window.Chat = (() => {
     if (last < text.length) parent.append(String(text).slice(last));
     return parent;
   }
+  // Links open in a new tab; "@5511…" (or a hidden @lid id) shows the person's name instead of the number.
   function withLinks(parent, text) {
     let last = 0;
-    for (const match of text.matchAll(/https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g)) {
+    for (const match of text.matchAll(/https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]|@(\d{6,20})(?!\d)/g)) {
       if (match.index > last) withEmoji(parent, text.slice(last, match.index));
-      const link = node('a', match[0]); link.href = match[0]; link.target = '_blank'; link.rel = 'noopener noreferrer';
-      parent.append(link); last = match.index + match[0].length;
+      if (match[1]) parent.append(withEmoji(node('span', undefined, 'wa-mention'), '@' + nameOf(match[1])));
+      else { const link = node('a', match[0]); link.href = match[0]; link.target = '_blank'; link.rel = 'noopener noreferrer'; parent.append(link); }
+      last = match.index + match[0].length;
     }
     if (last < text.length) withEmoji(parent, text.slice(last));
     return parent;
@@ -122,6 +124,24 @@ window.Chat = (() => {
     return brazil ? '+55 ' + brazil[1] + ' ' + brazil[2] + '-' + brazil[3] : '+' + number;
   }
   const isGroup = jid => jid.endsWith('@g.us');
+  const usableName = name => !!name && name !== 'Você' && !/^[+\d\s().-]+$/.test(name);
+  // Group members are known by phone and by a hidden id (@lid); both point to the same person.
+  function learn(ids, data) {
+    const known = ids.map(id => state.people.get(digitsOf(id))).find(Boolean) || {};
+    const person = {name: known.name || '', phone: known.phone || ''};
+    if (usableName(data.name) && (!person.name || data.strong)) person.name = data.name;
+    if (data.phone && !person.phone) person.phone = data.phone;
+    for (const id of ids) if (id) state.people.set(digitsOf(id), person);
+    return person;
+  }
+  const withNames = text => String(text).replace(/@(\d{6,20})(?!\d)/g, (_, digits) => '@' + nameOf(digits));
+  function nameOf(jidOrDigits, fallback = 'Participante') {
+    const digits = digitsOf(jidOrDigits), person = state?.people.get(digits);
+    if (person?.name) return person.name;
+    if (person?.phone) return formatNumber(person.phone);
+    if (String(jidOrDigits).endsWith('@s.whatsapp.net') || (!String(jidOrDigits).includes('@') && digits.length <= 13)) return formatNumber(digits + '@s.whatsapp.net');
+    return fallback;
+  }
   function titleOf(chat) {
     const jid = chat.remoteJid;
     if (isGroup(jid)) return state.groups.get(jid) || chat.chatName || 'Grupo ' + digitsOf(jid).slice(-4);
@@ -174,21 +194,43 @@ window.Chat = (() => {
       renderList(); renderHead();
     } catch { /* Group names are optional; the list keeps the generic label. */ }
   }
-  async function loadMessages(page = 1) {
+  const iso = seconds => new Date(seconds * 1000).toISOString();
+  // Without options: the newest page. `before`: older history up to that second. `after`: everything since that second.
+  async function loadMessages({before, after, limit = PAGE} = {}) {
     const owner = state, jid = owner.jid;
-    const data = await api('/chat/findMessages', 'POST', {where: {key: {remoteJid: jid, remoteJidAlt: jid}}, page, offset: PAGE});
+    const where = {key: {remoteJid: jid, remoteJidAlt: jid}};
+    if (before) where.messageTimestamp = {gte: iso(0), lte: iso(before)};
+    if (after) where.messageTimestamp = {gte: iso(after), lte: iso(Date.now() / 1000 + 86400)};
+    const data = await api('/chat/findMessages', 'POST', {where, page: 1, offset: limit});
     if (!alive(owner) || owner.jid !== jid) return [];
-    const fresh = [];
-    for (const record of data?.messages?.records || []) {
+    const fresh = [], records = data?.messages?.records || [];
+    for (const record of records) {
       const id = record.key?.id; if (!id) continue;
       if (!owner.messages.has(id)) fresh.push(record);
       owner.messages.set(id, record);
     }
-    owner.pages = data?.messages?.pages || 1;
-    owner.page = Math.max(owner.page, page);
+    const more = (data?.messages?.total || 0) > records.length;
+    if (before) owner.hasOlder = more && fresh.length > 0;
+    else if (after) owner.hasOlder = true;
+    else if (owner.hasOlder === undefined) owner.hasOlder = more;
     owner.ready = true;
     return fresh;
   }
+  async function loadParticipants() {
+    const owner = state, jid = owner.jid;
+    if (!isGroup(jid) || !online()) return;
+    try {
+      const data = await request('/group/participants/' + encodeURIComponent(owner.name) + '?groupJid=' + encodeURIComponent(jid), 'GET', undefined, 30000);
+      if (!alive(owner) || owner.jid !== jid) return;
+      owner.participants = (data?.participants || []).map(item => {
+        const phone = [item.phoneNumber, item.jid, item.id].find(value => String(value || '').endsWith('@s.whatsapp.net')) || '';
+        learn([item.id, item.lid, item.phoneNumber, item.jid].filter(Boolean), {name: item.name || item.notify, phone, strong: true});
+        return {jid: item.id, phone};
+      });
+      owner.elements.clear(); renderMessages();
+    } catch { /* Without the member list, names come from the messages themselves. */ }
+  }
+  const search = body => api('/chat/searchMessages', 'POST', body, 30000).then(rows => Array.isArray(rows) ? rows : []);
   const ordered = () => [...state.messages.values()].sort((a, b) => secondsOf(a.messageTimestamp) - secondsOf(b.messageTimestamp));
   async function markRead(records) {
     if (!records.length || !online() || document.hidden) return;
@@ -244,7 +286,7 @@ window.Chat = (() => {
     const top = node('div', undefined, 'wa-side-top');
     const searchWrap = node('label', undefined, 'wa-search'); searchWrap.append(icon('search'));
     const search = node('input'); search.type = 'search'; search.placeholder = 'Pesquisar conversa'; search.setAttribute('aria-label', 'Pesquisar conversa');
-    search.oninput = () => { state.query = search.value; state.limit = 100; renderList(); };
+    search.oninput = () => { state.query = search.value; state.limit = 100; renderList(); searchEverywhere(); };
     searchWrap.append(search);
     const create = iconAction('Nova conversa', 'plus', openNew); create.hidden = !can('messages');
     top.append(searchWrap, create);
@@ -267,7 +309,7 @@ window.Chat = (() => {
     const older = button('Carregar mensagens anteriores', 'refresh-cw'); older.classList.add('wa-older');
     older.onclick = () => busy(older, async () => {
       const before = scroll.scrollHeight - scroll.scrollTop;
-      await loadMessages(state.page + 1); renderMessages(); scroll.scrollTop = scroll.scrollHeight - before;
+      await loadMessages({before: secondsOf(ordered()[0]?.messageTimestamp) || Date.now() / 1000}); renderMessages(); scroll.scrollTop = scroll.scrollHeight - before;
     });
     const messages = node('div', undefined, 'wa-messages');
     scroll.append(older, messages);
@@ -277,7 +319,7 @@ window.Chat = (() => {
 
     const composer = buildComposer();
     view.append(head, scroll, jump, composer);
-    main.append(blank, view);
+    main.append(blank, view); ui = Object.assign(ui || {}, {main});
     app.append(side, main);
     root.replaceChildren(app);
 
@@ -303,7 +345,7 @@ window.Chat = (() => {
   function renderList() {
     for (const item of ui.filters.children) item.setAttribute('aria-pressed', String(item.dataset.filter === state.filter));
     const rows = visibleChats();
-    const signature = JSON.stringify([state.filter, state.query, state.jid, state.limit, state.loaded, rows.slice(0, state.limit).map(chat => [chat.remoteJid, titleOf(chat), chat.profilePicUrl, chat.unreadCount, chat.lastMessage?.id, chat.lastMessage?.status])]);
+    const signature = JSON.stringify([state.found.map(record => record.key.id), state.filter, state.query, state.jid, state.limit, state.loaded, rows.slice(0, state.limit).map(chat => [chat.remoteJid, titleOf(chat), chat.profilePicUrl, chat.unreadCount, chat.lastMessage?.id, chat.lastMessage?.status])]);
     if (signature === state.listSignature) return;
     state.listSignature = signature;
     const items = rows.slice(0, state.limit).map(chat => {
@@ -320,7 +362,7 @@ window.Chat = (() => {
         const info = summary(read(last));
         if (last.key?.fromMe) preview.append(ticks(STATUS_RANK[last.status] || 2));
         if (info.icon) preview.append(icon(info.icon));
-        withEmoji(preview, info.text.replace(/[*_~`]/g, '').replace(/\s+/g, ' ').slice(0, 90));
+        withEmoji(preview, withNames(info.text).replace(/[*_~`]/g, '').replace(/\s+/g, ' ').slice(0, 90));
       }
       second.append(preview);
       if (chat.unreadCount > 0) second.append(node('span', chat.unreadCount > 99 ? '99+' : String(chat.unreadCount), 'wa-unread'));
@@ -332,6 +374,15 @@ window.Chat = (() => {
     if (rows.length > state.limit) {
       const more = button('Mostrar mais conversas', 'chevron-down', 'btn-ghost'); more.onclick = () => { state.limit += 100; renderList(); };
       const li = node('li', undefined, 'wa-more'); li.append(more); items.push(li);
+    }
+    if (state.query.trim().length >= 3 && state.found.length) {
+      items.push(node('li', 'Mensagens', 'wa-section'));
+      for (const record of state.found) {
+        const jid = record.key.remoteJid, chat = state.chats.find(item => item.remoteJid === jid);
+        const li = node('li');
+        li.append(resultItem(record, state.query.trim(), chat ? titleOf(chat) : formatNumber(jid), () => openChat(jid, {id: record.key.id, time: secondsOf(record.messageTimestamp)})));
+        items.push(li);
+      }
     }
     if (!items.length) items.push(node('li', !state.loaded ? 'Carregando conversas…' : state.query ? 'Nenhuma conversa com esse nome.' : state.filter === 'archived' ? 'Nenhuma conversa arquivada.' : state.filter === 'unread' ? 'Tudo lido.' : 'Nenhuma conversa ainda.', 'wa-empty'));
     ui.list.replaceChildren(...items);
@@ -358,12 +409,13 @@ window.Chat = (() => {
       if (can('chat', 'excluir')) actions.push(['Excluir conversa', 'trash-2', () => removeChat(chat), 'is-danger']);
       menu(more, actions);
     });
-    ui.head.replaceChildren(back, avatar(chat.remoteJid, title, chat.profilePicUrl), text, more);
+    ui.head.replaceChildren(back, avatar(chat.remoteJid, title, chat.profilePicUrl), text, iconAction('Pesquisar mensagens', 'search', openFind), more);
   }
 
-  async function openChat(jid) {
+  async function openChat(jid, target) {
     closeMenus(); resetComposer();
-    Object.assign(state, {jid, messages: new Map(), page: 1, pages: 1, ready: false, headSignature: '', elements: new Map()});
+    Object.assign(state, {jid, messages: new Map(), hasOlder: undefined, ready: false, headSignature: '', elements: new Map(), participants: [], mentions: []});
+    closeFind();
     ui.blank.hidden = true; ui.view.hidden = false; ui.app.classList.add('has-chat');
     ui.messages.replaceChildren(node('p', 'Carregando mensagens…', 'wa-empty')); ui.older.hidden = true;
     renderList(); renderHead(); renderComposerState();
@@ -372,6 +424,8 @@ window.Chat = (() => {
       await loadMessages();
       if (!alive(owner) || owner.jid !== jid) return;
       renderMessages(true);
+      loadParticipants();
+      if (target) await jumpTo(target.id, target.time);
       await markSeen();
       if (matchMedia('(pointer: fine)').matches && maySend()) ui.input.focus();
     } catch (error) {
@@ -444,23 +498,26 @@ window.Chat = (() => {
   /* ---------- Message list ---------- */
   const atBottom = () => ui.scroll.scrollHeight - ui.scroll.scrollTop - ui.scroll.clientHeight < 80;
   const toBottom = () => { ui.scroll.scrollTop = ui.scroll.scrollHeight; };
+  const senderIds = record => [record.key.participantAlt, record.key.participant, record.participant].filter(Boolean);
   function author(record) {
     if (record.key.fromMe) return 'Você';
     if (!isGroup(state.jid)) return titleOf(currentChat());
-    return record.pushName || formatNumber(record.key.participantAlt || record.key.participant || state.jid);
+    const ids = senderIds(record);
+    const known = ids.map(id => state.people.get(digitsOf(id))).find(person => person?.name || person?.phone);
+    if (known) return known.name || formatNumber(known.phone);
+    if (usableName(record.pushName)) return record.pushName;
+    const phone = ids.find(id => id.endsWith('@s.whatsapp.net'));
+    return phone ? formatNumber(phone) : 'Participante';
   }
   function quoteBlock(info) {
     if (!info?.quotedMessage) return null;
     const target = state.messages.get(info.stanzaId);
     const quoted = summary(read({message: info.quotedMessage}));
     const box = node('button', undefined, 'wa-quote'); box.type = 'button';
-    const who = target ? author(target) : info.participant ? formatNumber(info.participant) : 'Mensagem';
+    const who = target ? author(target) : info.participant ? nameOf(info.participant, 'Mensagem') : 'Mensagem';
     const line = node('span'); if (quoted.icon) line.append(icon(quoted.icon)); withEmoji(line, quoted.text.slice(0, 140));
     box.append(node('strong', who), line);
-    box.onclick = () => {
-      const element = state.elements.get(info.stanzaId)?.element; if (!element) return;
-      element.scrollIntoView({block: 'center', behavior: 'smooth'}); element.classList.add('is-flash'); setTimeout(() => element.classList.remove('is-flash'), 1200);
-    };
+    box.onclick = () => jumpTo(info.stanzaId);
     return box;
   }
   function messageElement(record, content, reactions) {
@@ -505,10 +562,11 @@ window.Chat = (() => {
       bubble.oncontextmenu = event => { if (!event.target.closest('a')) { event.preventDefault(); messageMenu(options, record, content); } };
     }
     if (reactions.length) {
-      const counts = new Map(); for (const emoji of reactions) counts.set(emoji, (counts.get(emoji) || 0) + 1);
-      const bar = node('div', undefined, 'wa-reactions');
-      for (const emoji of counts.keys()) bar.append(emojiImage(emoji));
+      const emojis = new Set(reactions.map(([, emoji]) => emoji));
+      const bar = node('button', undefined, 'wa-reactions'); bar.type = 'button'; bar.setAttribute('aria-label', 'Ver reações');
+      for (const emoji of emojis) bar.append(emojiImage(emoji));
       if (reactions.length > 1) bar.append(node('span', String(reactions.length)));
+      bar.onclick = event => { event.stopPropagation(); reactionMenu(bar, record, reactions); };
       bubble.append(bar); row.classList.add('has-reactions');
     }
     row.append(bubble); return row;
@@ -518,11 +576,13 @@ window.Chat = (() => {
     for (const record of records) {
       const content = read(record);
       if (content.type === 'reaction') {
-        const who = record.key.fromMe ? 'me' : record.key.participant || record.key.remoteJid;
+        const who = record.key.fromMe ? 'me' : senderIds(record)[0] || record.key.remoteJid;
         if (!reactions.has(content.target)) reactions.set(content.target, new Map());
         if (content.text) reactions.get(content.target).set(who, content.text); else reactions.get(content.target).delete(who);
       } else if (content.type !== 'hidden') visible.push([record, content]);
     }
+    if (isGroup(state.jid)) for (const record of records) if (!record.key.fromMe && usableName(record.pushName)) learn(senderIds(record), {name: record.pushName});
+    state.reactions = reactions;
     const stick = forceBottom || atBottom();
     const nodes = [], used = new Set();
     let lastDay = '';
@@ -534,8 +594,8 @@ window.Chat = (() => {
         if (!state.elements.has('day:' + label)) state.elements.set('day:' + label, {element: node('div', label, 'wa-day')});
         nodes.push(state.elements.get('day:' + label).element);
       }
-      const list = [...(reactions.get(id)?.values() || [])];
-      const signature = JSON.stringify([record.message, statuses(record), list, record.key.deleted, state.messages.has(content.info?.stanzaId)]);
+      const list = [...(reactions.get(id)?.entries() || [])];
+      const signature = JSON.stringify([record.message, statuses(record), list, record.key.deleted, state.messages.has(content.info?.stanzaId), isGroup(state.jid) && author(record)]);
       let entry = state.elements.get(id);
       if (!entry || entry.signature !== signature) {
         const element = messageElement(record, content, list);
@@ -549,7 +609,7 @@ window.Chat = (() => {
     // Move only what is out of place, so a playing audio or video is not interrupted.
     nodes.forEach((element, index) => { if (ui.messages.children[index] !== element) ui.messages.insertBefore(element, ui.messages.children[index] || null); });
     while (ui.messages.children.length > nodes.length) ui.messages.lastChild.remove();
-    ui.older.hidden = state.page >= state.pages;
+    ui.older.hidden = !state.hasOlder;
     if (stick) toBottom();
   }
 
@@ -580,15 +640,20 @@ window.Chat = (() => {
   function messageMenu(anchor, record, content) {
     const mine = !!record.key.fromMe, actions = [];
     let quick = null;
+    const myReaction = state.reactions?.get(record.key.id)?.get('me');
     if (maySend()) {
       quick = node('div', undefined, 'wa-quick');
-      for (const emoji of QUICK_REACTIONS) {
-        const item = node('button'); item.type = 'button'; item.setAttribute('aria-label', 'Reagir com ' + emoji); item.append(emojiImage(emoji));
-        item.onclick = () => { closeMenus(); react(record, emoji); }; quick.append(item);
+      for (const emoji of myReaction && !QUICK_REACTIONS.includes(myReaction) ? [myReaction, ...QUICK_REACTIONS.slice(0, 5)] : QUICK_REACTIONS) {
+        const chosen = emoji === myReaction;
+        const item = node('button'); item.type = 'button'; item.append(emojiImage(emoji));
+        item.setAttribute('aria-label', chosen ? 'Remover reação ' + emoji : 'Reagir com ' + emoji); item.setAttribute('aria-pressed', String(chosen));
+        item.title = chosen ? 'Remover reação' : '';
+        item.onclick = () => { closeMenus(); react(record, chosen ? '' : emoji); }; quick.append(item);
       }
       const other = iconAction('Outra reação', 'plus', event => { event.stopPropagation(); closeMenus(); picker(anchor, emoji => { closeMenus(); react(record, emoji); }); });
       quick.append(other);
       actions.push(['Responder', 'reply', () => startReply(record, content)]);
+      if (myReaction) actions.push(['Remover reação', 'x', () => react(record, '')]);
     }
     if (content.text) actions.push(['Copiar texto', 'copy', () => copyText(content.text, 'Mensagem copiada.')]);
     if (['image', 'video', 'audio', 'document', 'sticker'].includes(content.type)) actions.push(['Baixar', 'download', () => media(record).then(file => save(file, content.name)).catch(error => notify(error.message, true))]);
@@ -596,6 +661,118 @@ window.Chat = (() => {
     if (mine && maySend() && content.type === 'text' && Date.now() / 1000 - secondsOf(record.messageTimestamp) < 900) actions.push(['Editar', 'pencil', () => startEdit(record, content)]);
     if (mine && can('chat', 'excluir') && online()) actions.push(['Apagar para todos', 'trash-2', () => removeMessage(record), 'is-danger']);
     menu(anchor, actions, quick);
+  }
+
+  function reactionMenu(anchor, record, reactions) {
+    const panel = node('div', undefined, 'wa-reactors');
+    for (const [who, emoji] of reactions) {
+      const line = node('div'); line.append(emojiImage(emoji), node('span', who === 'me' ? 'Você' : isGroup(state.jid) ? nameOf(who) : titleOf(currentChat())));
+      panel.append(line);
+    }
+    const mine = reactions.find(([who]) => who === 'me');
+    menu(anchor, mine && maySend() ? [['Remover sua reação', 'x', () => react(record, '')]] : [], panel);
+  }
+
+  /* ---------- Jump to a message, loading the history it needs ---------- */
+  async function jumpTo(id, time) {
+    const owner = state, jid = state.jid;
+    if (!state.messages.has(id)) {
+      try {
+        if (!time) {
+          const data = await api('/chat/findMessages', 'POST', {where: {key: {id}}, page: 1, offset: 1});
+          time = secondsOf(data?.messages?.records?.[0]?.messageTimestamp);
+          if (!time) return notify('A mensagem original não está guardada no servidor.', true);
+        }
+        await loadMessages({after: time, limit: 2000});
+        if (!alive(owner) || owner.jid !== jid) return;
+        renderMessages();
+      } catch (error) { return notify(error.message, true); }
+    }
+    const element = state.elements.get(id)?.element;
+    if (!element) return notify('Não foi possível chegar até essa mensagem: há mensagens demais depois dela.', true);
+    element.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+    element.classList.add('is-flash'); setTimeout(() => element.classList.remove('is-flash'), 1600);
+  }
+
+  /* ---------- Search: text and/or date ---------- */
+  function snippet(parent, text, query) {
+    const flat = text.replace(/\s+/g, ' ');
+    const at = query ? flat.toLocaleLowerCase('pt-BR').indexOf(query.toLocaleLowerCase('pt-BR')) : -1;
+    if (at < 0) return withEmoji(parent, flat.slice(0, 120));
+    const start = Math.max(0, at - 40);
+    if (start) parent.append('…');
+    withEmoji(parent, flat.slice(start, at));
+    parent.append(withEmoji(node('mark'), flat.slice(at, at + query.length)));
+    withEmoji(parent, flat.slice(at + query.length, at + query.length + 80));
+    return parent;
+  }
+  function resultItem(record, query, title, onPick) {
+    const item = node('button', undefined, 'wa-result'); item.type = 'button';
+    const top = node('span', undefined, 'wa-chat-line');
+    const seconds = secondsOf(record.messageTimestamp), label = day(seconds, true);
+    top.append(withEmoji(node('strong'), title), node('time', label.includes(':') ? label : label + ' ' + time(seconds)));
+    const info = summary(read(record));
+    const line = node('span', undefined, 'wa-chat-preview');
+    if (info.icon) line.append(icon(info.icon));
+    snippet(line, withNames(info.text || ''), query);
+    item.append(top, line); item.onclick = onPick;
+    return item;
+  }
+  function dayRange(value) {
+    if (!value) return {};
+    const [year, month, date] = value.split('-').map(Number);
+    const from = Math.floor(new Date(year, month - 1, date).getTime() / 1000);
+    return {from, to: from + 86399};
+  }
+  function openFind() {
+    if (ui.find) { ui.find.querySelector('input').focus(); return; }
+    const panel = node('aside', undefined, 'wa-find'); panel.setAttribute('aria-label', 'Pesquisar mensagens');
+    const head = node('div', undefined, 'wa-find-head');
+    head.append(iconAction('Fechar pesquisa', 'x', closeFind), node('strong', 'Pesquisar mensagens'));
+    const fields = node('div', undefined, 'wa-find-fields');
+    const text = node('input'); text.type = 'search'; text.placeholder = 'Texto da mensagem'; text.setAttribute('aria-label', 'Texto da mensagem'); text.maxLength = 200;
+    const date = node('input'); date.type = 'date'; date.setAttribute('aria-label', 'Data'); date.max = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    fields.append(text, date);
+    const status = node('p', 'Digite pelo menos 2 letras ou escolha uma data.', 'wa-empty');
+    const list = node('div', undefined, 'wa-find-results');
+    const more = button('Mostrar mais', 'chevron-down', 'btn-ghost'); more.hidden = true;
+    panel.append(head, fields, status, list, more);
+    ui.main.append(panel); ui.find = panel;
+    let timer, page = 1, run = 0;
+    const go = async (next = false) => {
+      const query = text.value.trim(), range = dayRange(date.value), mine = ++run, owner = state, jid = state.jid;
+      if (!next) { page = 1; list.replaceChildren(); more.hidden = true; }
+      if (query.length < 2 && !date.value) { status.textContent = 'Digite pelo menos 2 letras ou escolha uma data.'; status.hidden = false; return; }
+      status.textContent = 'Pesquisando…'; status.hidden = false;
+      try {
+        const rows = await search({remoteJid: jid, ...(query.length >= 2 && {text: query}), ...range, page, limit: 50});
+        if (mine !== run || !alive(owner) || owner.jid !== jid) return;
+        for (const record of rows) list.append(resultItem(record, query, author(record), () => { if (matchMedia('(max-width: 760px)').matches) closeFind(); jumpTo(record.key.id, secondsOf(record.messageTimestamp)); }));
+        status.hidden = list.children.length > 0; status.textContent = 'Nada encontrado' + (date.value ? ' nesse dia.' : '.');
+        more.hidden = rows.length < 50;
+      } catch (error) { if (mine === run) status.textContent = error.message; }
+    };
+    text.oninput = () => { clearTimeout(timer); timer = setTimeout(go, 350); };
+    date.onchange = () => go();
+    more.onclick = () => { page++; go(true); };
+    text.focus();
+  }
+  function closeFind() { ui?.find?.remove(); if (ui) ui.find = null; }
+
+  // Searching the chat list also looks inside the messages of every conversation.
+  let globalTimer = 0, globalRun = 0;
+  function searchEverywhere() {
+    clearTimeout(globalTimer);
+    const query = state.query.trim(), owner = state, mine = ++globalRun;
+    if (query.length < 3) { if (state.found.length) { state.found = []; renderList(); } return; }
+    globalTimer = setTimeout(async () => {
+      try {
+        const rows = await search({text: query, limit: 30});
+        if (mine !== globalRun || !alive(owner)) return;
+        owner.found = rows.filter(record => record.key?.remoteJid && !record.key.remoteJid.endsWith('@broadcast'));
+        renderList();
+      } catch { /* The conversation list still works without message results. */ }
+    }, 400);
   }
 
   /* ---------- Emoji picker ---------- */
@@ -661,14 +838,17 @@ window.Chat = (() => {
     const emoji = iconAction('Emojis', 'smile', event => { event.stopPropagation(); if (document.querySelector('.wa-picker')) closeMenus(); else picker(emoji, insert); });
     const clip = iconAction('Anexar', 'paperclip', event => {
       event.stopPropagation();
-      menu(clip, [['Fotos e vídeos', 'image', () => choose('media', 'image/*,video/*')], ['Documento', 'file-text', () => choose('document', '')], ['Áudio', 'mic', () => choose('audio', 'audio/*')], ['Figurinha', 'sticker', () => choose('sticker', 'image/*')]]);
+      const extras = EXTRA_FORMATS.map(kind => [FORMATS[kind].label, FORMATS[kind].icon, () => openFormat(kind)]);
+      menu(clip, [['Fotos e vídeos', 'image', () => choose('media', 'image/*,video/*')], ['Documento', 'file-text', () => choose('document', '')], ['Áudio', 'mic', () => choose('audio', 'audio/*')], ['Figurinha', 'sticker', () => choose('sticker', 'image/*')], ...extras]);
     });
     const file = node('input'); file.type = 'file'; file.hidden = true;
     file.onchange = () => { attach(file.files[0], file.dataset.kind); file.value = ''; };
     const choose = (kind, accept) => { file.dataset.kind = kind; file.accept = accept; file.click(); };
     const input = node('textarea'); input.rows = 1; input.placeholder = 'Digite uma mensagem'; input.setAttribute('aria-label', 'Mensagem'); input.maxLength = 4096;
-    input.oninput = () => { grow(); toggleSend(); };
+    input.oninput = () => { grow(); toggleSend(); suggest(); };
+    input.onblur = () => setTimeout(hideSuggestions, 150);
     input.onkeydown = event => {
+      if (mentionKeys(event)) return;
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && matchMedia('(pointer: fine)').matches) { event.preventDefault(); submit(); }
       if (event.key === 'Escape') { resetContext(); closeMenus(); }
     };
@@ -677,8 +857,9 @@ window.Chat = (() => {
     const mic = iconAction('Gravar áudio', 'mic', () => record()); mic.classList.add('wa-send');
     const recording = node('div', undefined, 'wa-recording'); recording.hidden = true;
     bar.append(emoji, clip, file, input, recording, mic, send);
-    composer.append(context, offline, bar);
-    ui = Object.assign(ui || {}, {composer, context, offline, bar, emoji, clip, input, send, mic, recording});
+    const mentions = node('ul', undefined, 'wa-mentions'); mentions.setAttribute('role', 'listbox'); mentions.setAttribute('aria-label', 'Mencionar'); mentions.hidden = true;
+    composer.append(mentions, context, offline, bar);
+    ui = Object.assign(ui || {}, {composer, context, offline, bar, emoji, clip, input, send, mic, recording, mentions});
     return composer;
   }
   function grow() { ui.input.style.height = 'auto'; ui.input.style.height = Math.min(ui.input.scrollHeight, 140) + 'px'; }
@@ -711,7 +892,84 @@ window.Chat = (() => {
     state.reply = state.editing = state.attachment = null;
     ui.context.hidden = true; ui.context.replaceChildren(); ui.input.placeholder = 'Digite uma mensagem'; toggleSend();
   }
-  function resetComposer() { stopRecording(false); resetContext(); ui.input.value = ''; grow(); toggleSend(); }
+  function resetComposer() { stopRecording(false); resetContext(); ui.input.value = ''; if (state) state.mentions = []; hideSuggestions(); grow(); toggleSend(); }
+
+  /* ---------- @mentions (groups) ---------- */
+  let choices = [], active = 0;
+  function hideSuggestions() { if (!ui?.mentions) return; ui.mentions.hidden = true; ui.mentions.replaceChildren(); choices = []; }
+  function mentionQuery() {
+    const {input} = ui, before = input.value.slice(0, input.selectionStart ?? input.value.length);
+    return before.match(/(?:^|\s)@([^\s@]{0,30})$/)?.[1];
+  }
+  function suggest() {
+    const query = mentionQuery();
+    if (query === undefined || !isGroup(state.jid || '') || !state.participants.length) return hideSuggestions();
+    const wanted = plain(query), digits = query.replace(/\D/g, '');
+    const people = state.participants.map(item => ({jid: item.jid, label: nameOf(item.jid), phone: item.phone ? formatNumber(item.phone) : ''}))
+      .filter(item => !wanted || plain(item.label).includes(wanted) || (digits && digitsOf(item.phone || item.jid).includes(digits)));
+    choices = [...('todos'.startsWith(wanted) ? [{all: true, label: 'todos', phone: 'Avisa todos do grupo'}] : []), ...people].slice(0, 8);
+    if (!choices.length) return hideSuggestions();
+    active = Math.min(active, choices.length - 1);
+    ui.mentions.replaceChildren(...choices.map((item, index) => {
+      const li = node('li'); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(index === active));
+      li.append(item.all ? Object.assign(node('span', undefined, 'chat-avatar'), {textContent: '@'}) : avatar(item.jid, item.label), withEmoji(node('strong'), item.label), node('small', item.phone && item.phone !== item.label ? item.phone : ''));
+      li.onmousedown = event => { event.preventDefault(); pickMention(item); };
+      return li;
+    }));
+    ui.mentions.hidden = false;
+  }
+  function mentionKeys(event) {
+    if (ui.mentions.hidden) return false;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { active = (active + (event.key === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length; suggest(); }
+    else if (event.key === 'Enter' || event.key === 'Tab') pickMention(choices[active]);
+    else if (event.key === 'Escape') hideSuggestions();
+    else return false;
+    event.preventDefault(); return true;
+  }
+  function pickMention(item) {
+    const {input} = ui, end = input.selectionStart, start = end - mentionQuery().length - 1;
+    const label = '@' + item.label;
+    input.setRangeText(label + ' ', start, end, 'end');
+    state.mentions.push({label, jid: item.jid, all: !!item.all});
+    active = 0; hideSuggestions(); grow(); toggleSend(); input.focus();
+  }
+  // The name shown while typing becomes "@number" in the message, as WhatsApp expects.
+  function applyMentions(text) {
+    const mentioned = new Set(); let everyone = false;
+    for (const item of [...state.mentions].sort((a, b) => b.label.length - a.label.length)) {
+      if (!text.includes(item.label)) continue;
+      if (item.all) { everyone = true; continue; }
+      text = text.split(item.label).join('@' + digitsOf(item.jid)); mentioned.add(item.jid);
+    }
+    return {text, extra: {...(mentioned.size && {mentioned: [...mentioned]}), ...(everyone && {mentionsEveryOne: true})}};
+  }
+
+  /* ---------- Buttons, lists and the other formats (fields come from send.js) ---------- */
+  const EXTRA_FORMATS = ['buttons', 'list', 'poll', 'location', 'contact', 'carousel', 'ptv'];
+  let formatForm = null, formatKind = '';
+  function openFormat(kind) {
+    formatKind = kind;
+    const root = $('chat-format-fields'); root.replaceChildren();
+    $('chat-format-title').textContent = FORMATS[kind].label + ' para ' + titleOf(currentChat());
+    $('chat-format-error').textContent = '';
+    formatForm = FORMATS[kind].build(root);
+    $('chat-format-dialog').showModal();
+    root.querySelector('input, select, textarea')?.focus();
+  }
+  async function submitFormat(event) {
+    event.preventDefault();
+    const error = $('chat-format-error'); error.textContent = '';
+    if (!formatForm.check()) { error.textContent = 'Corrija os campos marcados.'; $('chat-format-fields').querySelector('[aria-invalid="true"]')?.focus(); return; }
+    const rule = formatForm.rules?.(); if (rule) { error.textContent = rule; return; }
+    const owner = state, jid = state.jid, reply = state.reply;
+    await busy(event.submitter, async () => {
+      const body = {...await formatForm.body(jid), number: jid, ...(reply && {quoted: {key: {id: reply.key.id}}})};
+      await api('/message/' + FORMATS[formatKind].endpoint, 'POST', body, 90000);
+      $('chat-format-dialog').close();
+      if (!alive(owner) || owner.jid !== jid) return;
+      resetContext(); await loadMessages(); renderMessages(true); loadChats().catch(() => {});
+    }, error);
+  }
   function startReply(record, content) {
     resetContext(); state.reply = record;
     const info = summary(content); contextBar(author(record), info.text, info.icon);
@@ -761,20 +1019,21 @@ window.Chat = (() => {
   async function submit() {
     if (state.recorder) return stopRecording(true);
     if (state.sending || !maySend() || !state.jid) return;
-    const {attachment, editing, reply} = state, jid = state.jid, text = ui.input.value.trim();
-    if (!text && !attachment) return;
+    const {attachment, editing, reply} = state, jid = state.jid;
+    if (!ui.input.value.trim() && !attachment) return;
+    const {text, extra} = editing ? {text: ui.input.value.trim(), extra: {}} : applyMentions(ui.input.value.trim());
     const quoted = reply ? {quoted: {key: {id: reply.key.id}}} : {};
     state.sending = true;
     const sent = await deliver(async () => {
       if (editing) return api('/chat/updateMessage', 'POST', {number: jid, key: {remoteJid: editing.key.remoteJid, fromMe: true, id: editing.key.id}, text});
-      if (!attachment) return api('/message/sendText', 'POST', {number: jid, text, linkPreview: true, ...quoted});
+      if (!attachment) return api('/message/sendText', 'POST', {number: jid, text, linkPreview: true, ...quoted, ...extra});
       const {file, kind} = attachment, data = await toBase64(file);
       if (kind === 'audio') return api('/message/sendWhatsAppAudio', 'POST', {number: jid, audio: data, ...quoted}, 120000);
       if (kind === 'sticker') return api('/message/sendSticker', 'POST', {number: jid, sticker: data, ...quoted}, 120000);
-      return api('/message/sendMedia', 'POST', {number: jid, mediatype: kind, mimetype: file.type || 'application/octet-stream', fileName: file.name, media: data, ...(text && {caption: text}), ...quoted}, 120000);
+      return api('/message/sendMedia', 'POST', {number: jid, mediatype: kind, mimetype: file.type || 'application/octet-stream', fileName: file.name, media: data, ...(text && {caption: text}), ...quoted, ...extra}, 120000);
     });
     if (state) state.sending = false;
-    if (sent && state?.jid === jid) { state.editing = null; resetContext(); ui.input.value = ''; grow(); toggleSend(); closeMenus(); }
+    if (sent && state?.jid === jid) { state.editing = null; state.mentions = []; resetContext(); ui.input.value = ''; grow(); toggleSend(); closeMenus(); }
   }
   async function record() {
     if (state.recorder || !maySend()) return;
@@ -850,7 +1109,7 @@ window.Chat = (() => {
   function open(name) {
     if (state?.name !== name) {
       reset();
-      state = {name, chats: [], loaded: false, filter: 'all', query: '', limit: 100, jid: null, messages: new Map(), elements: new Map(), groups: new Map(), media: new Map(), page: 1, pages: 1};
+      state = {name, chats: [], loaded: false, filter: 'all', query: '', limit: 100, jid: null, messages: new Map(), elements: new Map(), groups: new Map(), media: new Map(), people: new Map(), participants: [], mentions: [], found: []};
       build(); renderList(); toggleSend();
     }
     ui.create.hidden = !can('messages'); renderComposerState(); poll();
@@ -881,6 +1140,8 @@ window.Chat = (() => {
       $('chat-new-dialog').close(); openChat(number + '@s.whatsapp.net');
     });
     $('chat-viewer').addEventListener('click', () => $('chat-viewer').close());
+    $('chat-format-form').addEventListener('submit', submitFormat);
+    $('chat-format-cancel').onclick = () => $('chat-format-dialog').close();
   });
 
   return {open, close, reset};

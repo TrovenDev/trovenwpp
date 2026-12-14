@@ -85,6 +85,15 @@ export class ArchiveChatDto {
   archive: boolean;
 }
 
+export class SearchMessagesDto {
+  remoteJid?: string;
+  text?: string;
+  from?: number;
+  to?: number;
+  page?: number;
+  limit?: number;
+}
+
 export class DeleteChatDto {
   chat: string;
 }

@@ -113,6 +113,19 @@ export const archiveChatSchema: JSONSchema7 = {
   required: ['archive'],
 };
 
+export const searchMessagesSchema: JSONSchema7 = {
+  $id: v4(),
+  type: 'object',
+  properties: {
+    remoteJid: { type: 'string', minLength: 1, maxLength: 100 },
+    text: { type: 'string', maxLength: 200 },
+    from: { type: 'integer', minimum: 0 },
+    to: { type: 'integer', minimum: 0 },
+    page: { type: 'integer', minimum: 1 },
+    limit: { type: 'integer', minimum: 1, maximum: 100 },
+  },
+};
+
 export const deleteChatSchema: JSONSchema7 = {
   $id: v4(),
   type: 'object',
