@@ -862,6 +862,7 @@ export class BaileysStartupService extends ChannelStartupService {
           instanceId: this.instanceId,
           name: chat.name,
           unreadMessages: chat.unreadCount !== undefined ? chat.unreadCount : 0,
+          archived: Boolean((chat as any).archived),
         }));
 
       this.sendDataWebhook(Events.CHATS_UPSERT, chatsToInsert);
@@ -869,6 +870,12 @@ export class BaileysStartupService extends ChannelStartupService {
       if (chatsToInsert.length > 0) {
         if (this.configService.get<Database>('DATABASE').SAVE_DATA.CHATS)
           await this.prismaRepository.chat.createMany({ data: chatsToInsert, skipDuplicates: true });
+      }
+
+      for (const chat of chats as any[]) {
+        if (existingChatIdSet.has(chat.id) && typeof chat.archived === 'boolean') {
+          await this.syncChatState(chat.id, chat);
+        }
       }
     },
 
@@ -890,6 +897,7 @@ export class BaileysStartupService extends ChannelStartupService {
           where: { instanceId: this.instanceId, remoteJid: chat.id, name: chat.name },
           data: { remoteJid: chat.id },
         });
+        await this.syncChatState(chat.id, chat);
       }
     },
 
@@ -902,6 +910,18 @@ export class BaileysStartupService extends ChannelStartupService {
       this.sendDataWebhook(Events.CHATS_DELETE, [...chats]);
     },
   };
+
+  // Mirrors what was done on the phone: archiving, reading or marking a conversation as unread.
+  private async syncChatState(remoteJid: string, chat: { archived?: boolean; unreadCount?: number }) {
+    if (!remoteJid || !this.configService.get<Database>('DATABASE').SAVE_DATA.CHATS) return;
+    if (typeof chat.archived === 'boolean') await this.setChatArchived(remoteJid, chat.archived);
+    if (chat.unreadCount === 0 || chat.unreadCount === -1) {
+      await this.prismaRepository.chat.updateMany({
+        where: { instanceId: this.instanceId, remoteJid },
+        data: { unreadMessages: chat.unreadCount === 0 ? 0 : 1 },
+      });
+    }
+  }
 
   private readonly contactHandle = {
     'contacts.upsert': async (contacts: Contact[]) => {
@@ -4184,6 +4204,13 @@ export class BaileysStartupService extends ChannelStartupService {
         }
       });
       await this.client.readMessages(keys);
+      for (const remoteJid of new Set(keys.map((key) => key.remoteJid))) {
+        await this.updateMessagesReadedByTimestamp(remoteJid, Math.floor(Date.now() / 1000));
+        await this.prismaRepository.chat.updateMany({
+          where: { instanceId: this.instanceId, remoteJid },
+          data: { unreadMessages: 0 },
+        });
+      }
       return { message: 'Read messages', read: 'success' };
     } catch (error) {
       throw new InternalServerErrorException('Read messages fail', error.toString());
@@ -4250,6 +4277,7 @@ export class BaileysStartupService extends ChannelStartupService {
       }
 
       await this.client.chatModify({ archive: data.archive, lastMessages: [last_message] }, createJid(number));
+      await this.setChatArchived(createJid(number), data.archive);
 
       return { chatId: number, archived: true };
     } catch (error) {
@@ -4278,6 +4306,10 @@ export class BaileysStartupService extends ChannelStartupService {
       }
 
       await this.client.chatModify({ markRead: false, lastMessages: [last_message] }, createJid(number));
+      await this.prismaRepository.chat.updateMany({
+        where: { instanceId: this.instanceId, remoteJid: createJid(number), unreadMessages: 0 },
+        data: { unreadMessages: 1 },
+      });
 
       return { chatId: number, markedChatUnread: true };
     } catch (error) {
@@ -4285,6 +4317,18 @@ export class BaileysStartupService extends ChannelStartupService {
         markedChatUnread: false,
         message: ['An error occurred while marked unread the chat. Open a calling.', error.toString()],
       });
+    }
+  }
+
+  // Returns false when the phone could not be updated (for example, while disconnected).
+  public async deleteChatOnPhone(remoteJid: string) {
+    try {
+      const { key, messageTimestamp } = await this.getLastMessage(remoteJid);
+      await this.client.chatModify({ delete: true, lastMessages: [{ key, messageTimestamp }] }, remoteJid);
+      return true;
+    } catch (error) {
+      this.logger.warn(`Chat ${remoteJid} was not deleted on the phone: ${error?.message ?? error}`);
+      return false;
     }
   }
 

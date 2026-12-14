@@ -42,7 +42,7 @@ async function call(path, method = 'GET', body, authenticated = true) {
   assert.equal(spec.response.status, 200);
   assert.equal(JSON.parse(spec.text).info.title, 'Troven WPP API');
   const catalog = JSON.parse((await call('/docs/catalog.json')).text);
-  assert.equal(catalog.operations.length, 188);
+  assert.equal(catalog.operations.length, 189);
   const name = 'Troven smoke isolated';
   const created = await call('/instance/create', 'POST', { instanceName: name, integration: 'WHATSAPP-BAILEYS', qrcode: false });
   assert.equal(created.response.status, 201, created.text);
@@ -53,6 +53,11 @@ async function call(path, method = 'GET', body, authenticated = true) {
   assert.equal(found.url, webhook.url); assert.equal(found.enabled, true);
   const mcp = await fetch(base + '/mcp', { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } } }) });
   assert.equal(mcp.status, 200); assert.equal((await mcp.json()).result.serverInfo.name, 'troven-wpp');
+  // Conversation queries and deletion run real SQL; the instance is not paired, so only server data is touched.
+  const chats = await call('/chat/findChats/' + encodeURIComponent(name), 'POST', {});
+  assert.equal(chats.response.status, 200, chats.text); assert.deepEqual(JSON.parse(chats.text), []);
+  const erased = await call('/chat/deleteChat/' + encodeURIComponent(name), 'DELETE', { chat: '5511999999999' });
+  assert.equal(erased.response.status, 200, erased.text); assert.equal(JSON.parse(erased.text).deletedOnPhone, false);
   const removed = await call('/instance/delete/' + encodeURIComponent(name), 'DELETE');
   assert.equal(removed.response.status, 200, removed.text);
   assert.equal((await account('/status')).data.setupRequired,true);
@@ -79,5 +84,5 @@ async function call(path, method = 'GET', body, authenticated = true) {
   assert.equal((await account('/me','GET',undefined,memberCookie)).status,401);
   fs.mkdirSync('validation',{recursive:true});fs.writeFileSync(sessionFile,JSON.stringify({cookie}),{mode:0o600});
   console.log('PASS: real database first-admin creation, account login, shared instances, member management denied and disable revokes sessions.');
-  console.log('PASS: fresh DB startup without activation, API auth, Troven/Lucide UI, 188-route docs, instance create/delete, webhook persistence and MCP initialize. No WhatsApp account paired.');
+  console.log('PASS: fresh DB startup without activation, API auth, Troven/Lucide UI, 189-route docs, instance create/delete, webhook persistence and MCP initialize. No WhatsApp account paired.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

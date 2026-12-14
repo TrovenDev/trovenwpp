@@ -3,6 +3,7 @@ import {
   ArchiveChatDto,
   BlockUserDto,
   DecryptPollVoteDto,
+  DeleteChatDto,
   DeleteMessage,
   getBase64FromMediaMessageDto,
   MarkChatUnreadDto,
@@ -26,6 +27,7 @@ import {
   blockUserSchema,
   contactValidateSchema,
   decryptPollVoteSchema,
+  deleteChatSchema,
   deleteMessageSchema,
   markChatUnreadSchema,
   markMessageAsPlayedSchema,
@@ -103,6 +105,16 @@ export class ChatRouter extends RouterBroker {
         });
 
         return res.status(HttpStatus.CREATED).json(response);
+      })
+      .delete(this.routerPath('deleteChat'), ...guards, async (req, res) => {
+        const response = await this.dataValidate<DeleteChatDto>({
+          request: req,
+          schema: deleteChatSchema,
+          ClassRef: DeleteChatDto,
+          execute: (instance, data) => chatController.deleteChat(instance, data),
+        });
+
+        return res.status(HttpStatus.OK).json(response);
       })
       .delete(this.routerPath('deleteMessageForEveryone'), ...guards, async (req, res) => {
         const response = await this.dataValidate<DeleteMessage>({

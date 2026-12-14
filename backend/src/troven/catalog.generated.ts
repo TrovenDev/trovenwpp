@@ -109,6 +109,13 @@ export default {
     },
     {
       "method": "DELETE",
+      "path": "/chat/deleteChat/:instanceName",
+      "schema": "deleteChatSchema",
+      "guarded": true,
+      "source": "src/api/routes/chat.router.ts"
+    },
+    {
+      "method": "DELETE",
       "path": "/chat/deleteMessageForEveryone/:instanceName",
       "schema": "deleteMessageSchema",
       "guarded": true,

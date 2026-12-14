@@ -20,6 +20,12 @@ export const PERMISSION_MODULES: PermissionModule[] = [
     ],
   },
   { key: 'messages', label: 'Enviar mensagem', category: 'Instâncias', actions: [['ver', 'Enviar']] },
+  {
+    key: 'chat',
+    label: 'Conversas',
+    category: 'Instâncias',
+    actions: [VIEW, ['editar', 'Arquivar e marcar'], ['excluir', 'Excluir']],
+  },
   { key: 'behavior', label: 'Comportamento', category: 'Configurações', actions: VIEW_EDIT },
   { key: 'webhook', label: 'Webhook e WebSocket', category: 'Configurações', actions: VIEW_EDIT },
   { key: 'proxy', label: 'Proxy', category: 'Configurações', actions: VIEW_EDIT },

@@ -21,9 +21,9 @@ const WEBHOOK_EVENTS = [
   ['CALL', 'Chamadas', 'Ligações recebidas'],
 ];
 const DEFAULT_EVENTS = ['MESSAGES_UPSERT', 'CONNECTION_UPDATE', 'SEND_MESSAGE'];
-const TABS = ['overview', 'send', 'behavior', 'webhook', 'websocket', 'proxy', 'chatwoot'];
+const TABS = ['overview', 'chat', 'send', 'behavior', 'webhook', 'websocket', 'proxy', 'chatwoot'];
 // Each instance tab belongs to one permission module; the server enforces the same table.
-const TAB_MODULE = {send: 'messages', behavior: 'behavior', webhook: 'webhook', websocket: 'webhook', proxy: 'proxy', chatwoot: 'chatwoot'};
+const TAB_MODULE = {chat: 'chat', send: 'messages', behavior: 'behavior', webhook: 'webhook', websocket: 'webhook', proxy: 'proxy', chatwoot: 'chatwoot'};
 const VIEW_MODULE = {instance: 'instances', api: 'api', users: 'users', user: 'users', permissions: 'permissions', permission: 'permissions'};
 const BEHAVIOR_FLAGS = ['rejectCall', 'groupsIgnore', 'alwaysOnline', 'readMessages', 'readStatus', 'syncFullHistory'];
 const CHATWOOT_FLAGS = ['signMsg', 'reopenConversation', 'conversationPending', 'autoCreate'];
@@ -200,6 +200,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, matchMedia('(prefe
 /* ---------- Navigation ---------- */
 // Routes: #instances, #instance/<name>/<tab>, #api, #team, #settings
 function showView(id, push = true) {
+  if (id !== 'instance') { document.querySelector('.main').classList.remove('is-wide'); Chat.close(); }
   if (!views[id] || (VIEW_MODULE[id] && !can(VIEW_MODULE[id])) || (id === 'instance' && !instances.some(item => item.name === detailName))) id = 'instances';
   for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== id;
   for (const item of document.querySelectorAll('.nav [data-view]')) {
@@ -287,8 +288,8 @@ async function loadInstances() {
 const currentInstance = () => instances.find(item => item.name === detailName);
 function resetDetail(name) {
   detailName = name; loadedTabs = new Set(); loadedData = {};
-  resetSend();
-  for (const tab of TABS.filter(item => !['overview', 'send'].includes(item))) { $(tab + '-form').reset(); $(tab + '-error').textContent = ''; }
+  resetSend(); Chat.reset();
+  for (const tab of TABS.filter(item => !['overview', 'chat', 'send'].includes(item))) { $(tab + '-form').reset(); $(tab + '-error').textContent = ''; }
   $('webhook-events').replaceChildren(); $('websocket-events').replaceChildren(); $('detail-info').replaceChildren();
   $('chatwoot-hook').textContent = ''; $('chatwoot-hook-field').hidden = true;
 }
@@ -304,6 +305,9 @@ function selectDetailTab(tab) {
   for (const item of document.querySelectorAll('[data-tab]')) item.setAttribute('aria-selected', String(item.dataset.tab === tab));
   for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== tab;
   history.replaceState(null, '', '#instance/' + encodeURIComponent(detailName) + '/' + tab);
+  document.querySelector('.main').classList.toggle('is-wide', tab === 'chat');
+  if (tab === 'chat') return Chat.open(detailName);
+  Chat.close();
   if (tab === 'send') syncSendState(currentInstance());
   else if (tab !== 'overview') loadTab(tab);
 }

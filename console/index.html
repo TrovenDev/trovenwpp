@@ -10,7 +10,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/manager/assets/app.css">
+  <link rel="stylesheet" href="/manager/assets/chat.css">
   <script defer src="/manager/assets/send.js"></script>
+  <script defer src="/manager/assets/chat.js"></script>
   <script defer src="/manager/assets/app.js"></script>
   <script defer src="/manager/assets/team.js"></script>
 </head>
@@ -122,6 +124,7 @@
       </header>
       <div class="tabs" role="tablist" aria-label="Configurações da instância">
         <button type="button" role="tab" data-tab="overview">Visão geral</button>
+        <button type="button" role="tab" data-tab="chat">Conversas</button>
         <button type="button" role="tab" data-tab="send">Enviar mensagem</button>
         <button type="button" role="tab" data-tab="behavior">Comportamento</button>
         <button type="button" role="tab" data-tab="webhook">Webhook</button>
@@ -142,6 +145,8 @@
           <button id="detail-delete" type="button" class="btn btn-danger"><i data-icon="trash-2"></i>Excluir instância</button>
         </div>
       </div>
+
+      <div data-panel="chat" role="tabpanel" hidden></div>
 
       <div data-panel="send" role="tabpanel" hidden>
         <p id="send-offline" class="callout" hidden>Esta instância está desconectada. Conecte o WhatsApp para enviar.</p>
@@ -486,6 +491,18 @@
   <button id="bulk-action" type="button" class="btn btn-danger-ghost"><i data-icon="trash-2"></i><span id="bulk-action-label"></span></button>
   <button id="bulk-cancel" type="button" class="btn btn-secondary">Cancelar</button>
 </div>
+
+<dialog id="chat-new-dialog">
+  <form id="chat-new-form" method="dialog" novalidate>
+    <header class="dialog-head"><h2>Nova conversa</h2></header>
+    <div class="dialog-body">
+      <div class="field"><label for="chat-new-number">Número do WhatsApp</label><input id="chat-new-number" inputmode="tel" autocomplete="off" placeholder="5511999999999" aria-describedby="chat-new-error"><small class="hint">DDI + DDD + número.</small><small id="chat-new-error" class="field-error"></small></div>
+    </div>
+    <footer class="dialog-foot"><button value="cancel" class="btn btn-secondary">Cancelar</button><button value="ok" class="btn btn-primary">Abrir conversa</button></footer>
+  </form>
+</dialog>
+
+<dialog id="chat-viewer" aria-label="Foto ampliada"><img alt="Foto ampliada"></dialog>
 
 <dialog id="confirm-dialog">
   <form method="dialog" class="dialog">

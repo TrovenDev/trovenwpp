@@ -210,7 +210,7 @@ test('per-user permissions: module actions, escalation limits and protected acco
     call('/auth/users/' + who.id + '/permissions', 'PUT', { full, permissions }, cookie);
 
   assert.equal((await call('/auth/users', 'GET', undefined, ana.cookie)).status, 403);
-  assert.equal((await call('/auth/permission-modules', 'GET', undefined, ana.cookie)).data.modules.length, 9);
+  assert.equal((await call('/auth/permission-modules', 'GET', undefined, ana.cookie)).data.modules.length, 10);
   // An action without "ver" is dropped.
   assert.deepEqual((await grant(bia, { instances: ['criar'] })).data.user.permissions, {});
   assert.equal(

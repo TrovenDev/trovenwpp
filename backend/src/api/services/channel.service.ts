@@ -763,6 +763,7 @@ export class ChannelStartupService {
           Chat.createdAt as windowStart,
           DATE_ADD(Chat.createdAt, INTERVAL 24 HOUR) as windowExpires,
           Chat.unreadMessages as unreadMessages,
+          Chat.archived as archived,
           CASE WHEN DATE_ADD(Chat.createdAt, INTERVAL 24 HOUR) > NOW() THEN 1 ELSE 0 END as windowActive,
           Message.id AS lastMessageId,
           Message.key AS lastMessage_key,
@@ -818,10 +819,11 @@ export class ChannelStartupService {
               to_timestamp("Message"."messageTimestamp"::double precision),
               "Contact"."updatedAt"
             ) as "updatedAt",
-            "Chat"."name" as "pushName",
+            "Chat"."name" as "chatName",
             "Chat"."createdAt" as "windowStart",
             "Chat"."createdAt" + INTERVAL '24 hours' as "windowExpires",
             "Chat"."unreadMessages" as "unreadMessages",
+            "Chat"."archived" as "archived",
             CASE WHEN "Chat"."createdAt" + INTERVAL '24 hours' > NOW() THEN true ELSE false END as "windowActive",
             "Message"."id" AS "lastMessageId",
             "Message"."key" AS "lastMessage_key",
@@ -883,6 +885,8 @@ export class ChannelStartupService {
           windowActive: contact.windowActive,
           lastMessage: lastMessage ? this.cleanMessageData(lastMessage) : undefined,
           unreadCount: contact.unreadMessages,
+          archived: Boolean(contact.archived),
+          chatName: contact.chatName,
           isSaved: !!contact.contactId,
         };
       });
@@ -891,6 +895,29 @@ export class ChannelStartupService {
     }
 
     return [];
+  }
+
+  public async setChatArchived(remoteJid: string, archived: boolean) {
+    await this.prismaRepository.chat.upsert({
+      where: { instanceId_remoteJid: { instanceId: this.instanceId, remoteJid } },
+      update: { archived },
+      create: { instanceId: this.instanceId, remoteJid, archived },
+    });
+  }
+
+  // Removes a conversation from this server: its messages (status and media rows cascade) and the chat itself.
+  public async deleteChatData(remoteJid: string) {
+    const { count } = await this.prismaRepository.message.deleteMany({
+      where: {
+        instanceId: this.instanceId,
+        OR: [
+          { key: { path: ['remoteJid'], equals: remoteJid } },
+          { key: { path: ['remoteJidAlt'], equals: remoteJid } },
+        ],
+      },
+    });
+    await this.prismaRepository.chat.deleteMany({ where: { instanceId: this.instanceId, remoteJid } });
+    return count;
   }
 
   public hasValidMediaContent(message: any): boolean {

@@ -113,6 +113,15 @@ export const archiveChatSchema: JSONSchema7 = {
   required: ['archive'],
 };
 
+export const deleteChatSchema: JSONSchema7 = {
+  $id: v4(),
+  type: 'object',
+  properties: {
+    chat: { type: 'string', minLength: 1 },
+  },
+  required: ['chat'],
+};
+
 export const markChatUnreadSchema: JSONSchema7 = {
   $id: v4(),
   type: 'object',

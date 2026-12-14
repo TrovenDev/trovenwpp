@@ -85,6 +85,10 @@ export class ArchiveChatDto {
   archive: boolean;
 }
 
+export class DeleteChatDto {
+  chat: string;
+}
+
 export class MarkChatUnreadDto {
   lastMessage?: LastMessage;
   chat?: string;

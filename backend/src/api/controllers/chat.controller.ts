@@ -2,6 +2,7 @@ import {
   ArchiveChatDto,
   BlockUserDto,
   DecryptPollVoteDto,
+  DeleteChatDto,
   DeleteMessage,
   getBase64FromMediaMessageDto,
   MarkChatUnreadDto,
@@ -19,6 +20,7 @@ import {
 import { InstanceDto } from '@api/dto/instance.dto';
 import { Query } from '@api/repository/repository.service';
 import { WAMonitoringService } from '@api/services/monitor.service';
+import { createJid } from '@utils/createJid';
 import { Contact, Message, MessageUpdate } from '@prisma/client';
 
 export class ChatController {
@@ -46,6 +48,15 @@ export class ChatController {
 
   public async deleteMessage({ instanceName }: InstanceDto, data: DeleteMessage) {
     return await this.waMonitor.waInstances[instanceName].deleteMessage(data);
+  }
+
+  public async deleteChat({ instanceName }: InstanceDto, data: DeleteChatDto) {
+    const channel = this.waMonitor.waInstances[instanceName];
+    const chatId = createJid(data.chat);
+    // The phone is updated first: it needs the last stored message.
+    const deletedOnPhone = channel.deleteChatOnPhone ? await channel.deleteChatOnPhone(chatId) : false;
+    const deletedMessages = await channel.deleteChatData(chatId);
+    return { chatId, deletedMessages, deletedOnPhone };
   }
 
   public async fetchProfilePicture({ instanceName }: InstanceDto, data: NumberDto) {
