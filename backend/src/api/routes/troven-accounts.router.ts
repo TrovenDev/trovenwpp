@@ -60,7 +60,7 @@ export function buildTrovenAccountsRouter({
       (req.get('origin') && req.get('origin') !== origin) ||
       req.get('sec-fetch-site') === 'cross-site'
     )
-      return res.status(403).json({ message: 'Acesse pelo endereço do painel Troven.' });
+      return res.status(403).json({ message: 'Acesse pelo endereço do painel Tilinq.' });
     if (!['GET', 'HEAD'].includes(req.method) && req.get('origin') !== origin)
       return res.status(403).json({ message: 'Origem da solicitação inválida.' });
     next();

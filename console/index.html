@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Troven WPP · Painel</title>
+  <title>Tilinq · Painel</title>
   <link rel="icon" href="/manager/assets/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,27 +18,27 @@
 
 <!-- ============ SESSION RESTORE ============ -->
 <section id="session-loading" class="session-loading" role="status" aria-live="polite" aria-busy="true">
-  <img src="/manager/assets/troven-positivo.svg" alt="Troven" width="140">
+  <img src="/manager/assets/illustrations/carregando.svg" alt="" aria-hidden="true" width="260">
   <svg class="icon spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="/manager/assets/lucide.svg#loader-circle"></use></svg>
   <p id="session-loading-label" class="muted">Abrindo o painel…</p>
   <p id="session-loading-error" class="form-error" role="alert" hidden></p>
   <button id="session-loading-retry" class="btn btn-secondary" type="button" hidden>Tentar novamente</button>
 </section>
-<noscript><p>Ative o JavaScript para acessar o painel Troven.</p></noscript>
+<noscript><p>Ative o JavaScript para acessar o painel Tilinq.</p></noscript>
 
 <!-- ============ LOGIN ============ -->
 <section id="login" class="login" hidden>
   <div class="login-art">
-    <img class="brand" src="/manager/assets/troven-negativo.svg" alt="Troven">
+    <img class="brand" src="/manager/assets/tilinq-negativo.svg" alt="Tilinq">
     <div>
       <h1>Suas instâncias de WhatsApp, conectadas ao seu sistema.</h1>
       <p>Conecte, envie mensagens e integre por API em um só painel.</p>
     </div>
-    <img class="login-illustration" src="/manager/assets/conversations.svg" alt="" aria-hidden="true">
+    <img class="login-illustration" src="/manager/assets/illustrations/login.svg" alt="" aria-hidden="true">
   </div>
   <div class="login-panel">
     <form id="login-form" class="login-form">
-      <h2 id="login-title">Entrar no Troven WPP</h2>
+      <h2 id="login-title">Entrar no Tilinq</h2>
       <p id="login-description" class="muted">Use a conta criada pelo administrador da sua equipe.</p>
       <div class="field" id="setup-name-label" hidden>
         <label for="login-name">Seu nome</label>
@@ -67,7 +67,7 @@
 <!-- ============ WORKSPACE ============ -->
 <div id="workspace" class="app" hidden>
   <aside class="sidebar">
-    <img class="brand" src="/manager/assets/troven-negativo.svg" alt="Troven WPP">
+    <img class="brand" src="/manager/assets/tilinq-negativo.svg" alt="Tilinq">
     <nav class="nav" aria-label="Navegação principal">
       <button type="button" data-view="instances"><i data-icon="layout-dashboard"></i><span>Instâncias</span></button>
       <button type="button" data-view="api"><i data-icon="code"></i><span>API e integrações</span></button>
@@ -192,7 +192,7 @@
 
       <div data-panel="webhook" role="tabpanel" hidden>
         <form id="webhook-form" class="card card-pad narrow">
-          <div class="card-head"><h2>Webhook</h2><p class="muted">O Troven envia os eventos desta instância para a sua URL.</p></div>
+          <div class="card-head"><h2>Webhook</h2><p class="muted">O Tilinq envia os eventos desta instância para a sua URL.</p></div>
           <label class="switch"><input id="webhook-enabled" type="checkbox" class="toggle"><span>Enviar eventos para o meu sistema</span></label>
           <div class="field"><label for="webhook-url">URL do webhook</label><input id="webhook-url" type="url" placeholder="https://seu-sistema.com/webhook"></div>
           <fieldset class="field"><legend class="label">Eventos</legend><div id="webhook-events" class="check-grid"></div></fieldset>
@@ -261,13 +261,14 @@
       <header class="page-head">
         <div>
           <h1 id="api-title">API e integrações</h1>
-          <p class="muted">Tudo o que seu sistema ou uma IA precisa para usar o Troven WPP.</p>
+          <p class="muted">Tudo o que seu sistema ou uma IA precisa para usar o Tilinq.</p>
         </div>
         <a class="btn btn-secondary" href="/docs/" target="_blank" rel="noopener noreferrer"><i data-icon="external-link"></i>Documentação interativa</a>
       </header>
 
       <div class="ai-card">
         <div class="ai-copy">
+          <img class="ai-art" src="/manager/assets/illustrations/api.svg" alt="" aria-hidden="true">
           <h2><i data-icon="sparkles"></i>Integrar com IA</h2>
           <p>Gera um texto completo com endereço, autenticação, endpoints e webhooks desta instalação. Cole no ChatGPT, Claude ou Cursor e diga o que quer construir.</p>
         </div>
@@ -430,6 +431,7 @@
         <details class="about">
           <summary>Sobre e licenças</summary>
           <p>Painel original desenvolvido para a Troven. Mantido pela Troven, com conexão via Baileys 7.0.0-rc.9, autenticação local, correção de ACK de status e ícones Lucide. Licenças e avisos de terceiros são preservados no repositório.</p>
+          <p>Ilustrações por <a href="https://storyset.com" target="_blank" rel="noopener noreferrer">Storyset</a>.</p>
           <a href="https://github.com/TrovenDev/trovenwpp/tree/main" target="_blank" rel="noopener noreferrer">Código e licenças</a>
         </details>
       </div>

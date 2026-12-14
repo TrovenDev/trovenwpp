@@ -1,4 +1,4 @@
-/* Original Troven console. Account sessions use a server-managed HttpOnly cookie. */
+/* Original Tilinq console. Account sessions use a server-managed HttpOnly cookie. */
 'use strict';
 const $ = id => document.getElementById(id);
 let currentUser = null, setupRequired = false, instances = [], qrName = '', qrTimer, refreshTimer, toastTimer;
@@ -34,6 +34,11 @@ function node(tag, text, className) {
   if (text !== undefined) item.textContent = text;
   if (className) item.className = className;
   return item;
+}
+function art(name) {
+  const image = document.createElement('img');
+  image.className = 'empty-art'; image.src = '/manager/assets/illustrations/' + name + '.svg'; image.alt = ''; image.setAttribute('aria-hidden', 'true');
+  return image;
 }
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -200,7 +205,7 @@ function showView(id, push = true) {
   for (const item of document.querySelectorAll('.nav [data-view]')) {
     if (item.dataset.view === (id === 'instance' ? 'instances' : id)) item.setAttribute('aria-current', 'page'); else item.removeAttribute('aria-current');
   }
-  document.title = 'Troven WPP · ' + (id === 'instance' ? detailName : views[id]);
+  document.title = 'Tilinq · ' + (id === 'instance' ? detailName : views[id]);
   const hash = '#' + id + (id === 'instance' ? '/' + encodeURIComponent(detailName) + '/' + detailTab : id === 'user' ? '/' + (editingUserId || 'new') : id === 'permission' ? '/' + editingPermissionId : '');
   if (location.hash !== hash) history[push ? 'pushState' : 'replaceState'](null, '', hash);
   if (id === 'users') showUsers(); else if (id === 'permissions') showPermissions();
@@ -243,7 +248,7 @@ function renderInstances() {
   if (!visible.length) {
     const empty = node('div', undefined, 'empty');
     const blocked = !can('instances');
-    empty.append(icon(blocked ? 'lock' : 'plug'), node('h3', blocked ? 'Você ainda não tem acesso' : instances.length ? 'Nenhuma instância encontrada' : 'Nenhuma instância ainda'));
+    empty.append(art(blocked ? 'sem-acesso' : instances.length ? 'sem-resultados' : 'sem-instancias'), node('h3', blocked ? 'Você ainda não tem acesso' : instances.length ? 'Nenhuma instância encontrada' : 'Nenhuma instância ainda'));
     empty.append(node('p', blocked ? 'Peça a quem administra o painel para liberar as telas que você vai usar.' : instances.length ? 'Mude a busca ou o filtro.' : can('instances', 'criar') ? 'Crie uma instância e leia o QR code com o WhatsApp que ela vai usar.' : 'Peça a quem administra o painel para criar uma instância.'));
     if (!instances.length && can('instances', 'criar')) { const create = button('Nova instância', 'plus', 'btn-primary', ''); create.onclick = openCreate; empty.append(create); }
     list.append(empty); return;
@@ -506,7 +511,7 @@ function openQr(name) {
 /* ---------- Login ---------- */
 function setLoginMode(setup) {
   setupRequired = setup;
-  $('login-title').textContent = setup ? 'Criar o primeiro administrador' : 'Entrar no Troven WPP';
+  $('login-title').textContent = setup ? 'Criar o primeiro administrador' : 'Entrar no Tilinq';
   $('login-description').textContent = setup ? 'Esta instalação ainda não tem contas. Crie a sua para começar.' : 'Use a conta criada pelo administrador da sua equipe.';
   $('setup-name-label').hidden = !setup; $('setup-key-label').hidden = !setup;
   $('login-name').required = setup; $('setup-key').required = setup;
@@ -568,8 +573,8 @@ const ENDPOINTS = [
   {title: 'Enviar texto', method: 'POST', path: '/message/sendText/{instance}', about: 'Envia uma mensagem de texto. Aceita delay (ms) para simular digitação.', body: {number: EXAMPLE_NUMBER, text: 'Olá! Seu pedido foi confirmado.'}},
   {title: 'Enviar imagem, vídeo ou documento', method: 'POST', path: '/message/sendMedia/{instance}', about: 'mediatype: image, video, document ou audio. media pode ser uma URL pública ou base64.', body: {number: EXAMPLE_NUMBER, mediatype: 'image', mimetype: 'image/jpeg', caption: 'Seu comprovante', media: 'https://exemplo.com/comprovante.jpg', fileName: 'comprovante.jpg'}},
   {title: 'Enviar áudio (como gravado)', method: 'POST', path: '/message/sendWhatsAppAudio/{instance}', about: 'Envia como mensagem de voz. audio pode ser URL ou base64.', body: {number: EXAMPLE_NUMBER, audio: 'https://exemplo.com/audio.mp3'}},
-  {title: 'Enviar botões', method: 'POST', path: '/message/sendButtons/{instance}', about: 'type: reply (até 3), url, call ou copy (até 2 juntos), ou pix (sozinho). Respostas rápidas não se misturam com os outros tipos.', body: {number: EXAMPLE_NUMBER, title: 'Confirma o horário?', description: 'Amanhã às 14h', footer: 'Troven', buttons: [{type: 'reply', displayText: 'Confirmar', id: 'confirmar'}, {type: 'reply', displayText: 'Remarcar', id: 'remarcar'}]}},
-  {title: 'Enviar lista de opções', method: 'POST', path: '/message/sendList/{instance}', about: 'Até 10 itens. footerText é obrigatório (pode ser vazio). Omita description em vez de enviar vazio.', body: {number: EXAMPLE_NUMBER, title: 'Como podemos ajudar?', description: 'Escolha uma opção', footerText: 'Troven', buttonText: 'Ver opções', sections: [{title: 'Atendimento', rows: [{title: 'Segunda via', description: 'Boleto ou fatura', rowId: 'segunda-via'}, {title: 'Falar com a equipe', rowId: 'humano'}]}]}},
+  {title: 'Enviar botões', method: 'POST', path: '/message/sendButtons/{instance}', about: 'type: reply (até 3), url, call ou copy (até 2 juntos), ou pix (sozinho). Respostas rápidas não se misturam com os outros tipos.', body: {number: EXAMPLE_NUMBER, title: 'Confirma o horário?', description: 'Amanhã às 14h', footer: 'Tilinq', buttons: [{type: 'reply', displayText: 'Confirmar', id: 'confirmar'}, {type: 'reply', displayText: 'Remarcar', id: 'remarcar'}]}},
+  {title: 'Enviar lista de opções', method: 'POST', path: '/message/sendList/{instance}', about: 'Até 10 itens. footerText é obrigatório (pode ser vazio). Omita description em vez de enviar vazio.', body: {number: EXAMPLE_NUMBER, title: 'Como podemos ajudar?', description: 'Escolha uma opção', footerText: 'Tilinq', buttonText: 'Ver opções', sections: [{title: 'Atendimento', rows: [{title: 'Segunda via', description: 'Boleto ou fatura', rowId: 'segunda-via'}, {title: 'Falar com a equipe', rowId: 'humano'}]}]}},
   {title: 'Enviar carrossel', method: 'POST', path: '/message/sendCarousel/{instance}', about: 'Até 10 cartões, cada um com 1 a 3 botões (reply, url, call ou copy).', body: {number: EXAMPLE_NUMBER, body: 'Conheça nossos planos', cards: [{title: 'Básico', body: 'Para começar', imageUrl: 'https://exemplo.com/basico.jpg', buttons: [{type: 'reply', displayText: 'Quero este', id: 'basico'}]}]}},
   {title: 'Enviar enquete', method: 'POST', path: '/message/sendPoll/{instance}', about: 'De 2 a 10 opções diferentes.', body: {number: EXAMPLE_NUMBER, name: 'Qual horário prefere?', selectableCount: 1, values: ['Manhã', 'Tarde']}},
   {title: 'Enviar localização', method: 'POST', path: '/message/sendLocation/{instance}', about: 'name e address são obrigatórios.', body: {number: EXAMPLE_NUMBER, name: 'Nossa loja', address: 'Av. Paulista, 1000', latitude: -23.561414, longitude: -46.655881}},
@@ -592,7 +597,7 @@ function resolvePath(path, instance) {
 }
 function snippets(endpoint, instance) {
   const url = location.origin + resolvePath(endpoint.path, instance);
-  const keyVar = endpoint.global ? 'TROVEN_API_KEY' : 'TROVEN_TOKEN';
+  const keyVar = endpoint.global ? 'TROVEN_API_KEY' : 'TILINQ_TOKEN';
   const hasBody = ['POST', 'PUT', 'PATCH'].includes(endpoint.method);
   const json = endpoint.body ? JSON.stringify(endpoint.body, null, 2) : '{}';
   return {
@@ -613,9 +618,9 @@ function codeBlock(sources) {
 function methodBadge(method) { return node('span', method, 'method method-' + method.toLowerCase()); }
 function endpointPrompt(endpoint, instance) {
   return [
-    'Preciso integrar meu sistema com a API de WhatsApp Troven WPP.',
+    'Preciso integrar meu sistema com a API de WhatsApp Tilinq.',
     '', 'Endpoint: ' + endpoint.method + ' ' + location.origin + resolvePath(endpoint.path, instance),
-    'Autenticação: cabeçalho HTTP apikey com ' + (endpoint.global ? 'a chave global (variável de ambiente TROVEN_API_KEY).' : 'o token da instância (variável de ambiente TROVEN_TOKEN).'),
+    'Autenticação: cabeçalho HTTP apikey com ' + (endpoint.global ? 'a chave global (variável de ambiente TROVEN_API_KEY).' : 'o token da instância (variável de ambiente TILINQ_TOKEN).'),
     endpoint.about ? 'Observação: ' + endpoint.about : '',
     endpoint.body ? '\nCorpo JSON de exemplo:\n```json\n' + JSON.stringify(endpoint.body, null, 2) + '\n```' : '',
     '', 'Especificação OpenAPI completa: ' + location.origin + '/docs/openapi.json',
@@ -669,14 +674,14 @@ function buildPrompt() {
   const goal = $('ai-goal').value.trim();
   const token = can('instances', 'ver_token') && $('ai-include-token').checked && instance?.token ? instance.token : '';
   const lines = [
-    '# Integração com o Troven WPP (API de WhatsApp)', '',
-    'Quero que você me ajude a integrar meu sistema ao Troven WPP, uma API REST de WhatsApp (conexão via WhatsApp Web).', '',
+    '# Integração com o Tilinq (API de WhatsApp)', '',
+    'Quero que você me ajude a integrar meu sistema ao Tilinq, uma API REST de WhatsApp (conexão via WhatsApp Web).', '',
     '## Objetivo', goal || '(Descreva aqui o que você quer construir.)', '',
     '## Acesso',
     '- URL base: ' + location.origin,
     '- Autenticação: cabeçalho HTTP `apikey` em todas as requisições.',
     '- Instância: `' + name + '`' + (instance ? ', estado atual: ' + (stateLabels[instance.state] || instance.state || 'desconhecido') : '') + '. Ela vai no final das rotas, ex.: `/message/sendText/' + encoded + '`.',
-    token ? '- Token da instância: `' + token + '` (guarde na variável de ambiente TROVEN_TOKEN; nunca no front-end nem no Git).' : '- Token da instância: use a variável de ambiente `TROVEN_TOKEN` (o valor está no painel Troven, em API e integrações). Vale para as rotas da própria instância.',
+    token ? '- Token da instância: `' + token + '` (guarde na variável de ambiente TILINQ_TOKEN; nunca no front-end nem no Git).' : '- Token da instância: use a variável de ambiente `TILINQ_TOKEN` (o valor está no painel Tilinq, em API e integrações). Vale para as rotas da própria instância.',
     '- Chave global (`TROVEN_API_KEY`): só necessária para criar/listar instâncias e para o MCP.',
     '- Especificação OpenAPI completa: ' + location.origin + '/docs/openapi.json',
     '- Documentação interativa: ' + location.origin + '/docs/',
@@ -691,7 +696,7 @@ function buildPrompt() {
     if (endpoint.body) lines.push('```json', JSON.stringify(endpoint.body, null, 2), '```');
   }
   lines.push('', '## Receber mensagens (webhook)',
-    'Configure com `POST /webhook/set/' + encoded + '` (exemplo acima) ou pelo painel. O Troven envia um POST JSON para a sua URL a cada evento.',
+    'Configure com `POST /webhook/set/' + encoded + '` (exemplo acima) ou pelo painel. O Tilinq envia um POST JSON para a sua URL a cada evento.',
     'Eventos úteis: MESSAGES_UPSERT (mensagem recebida ou enviada), MESSAGES_UPDATE (entregue/lida), SEND_MESSAGE, CONNECTION_UPDATE (conectou/caiu), QRCODE_UPDATED.',
     'Formato aproximado de uma mensagem recebida (confira com um evento real):',
     '```json', JSON.stringify({event: 'messages.upsert', instance: name, data: {key: {remoteJid: EXAMPLE_NUMBER + '@s.whatsapp.net', fromMe: false, id: '3EB0...'}, pushName: 'Cliente', message: {conversation: 'Olá, quero saber do meu pedido'}, messageType: 'conversation', messageTimestamp: 1765400000}, date_time: '2026-12-11T10:00:00.000Z', server_url: location.origin, apikey: '<token da instância>'}, null, 2), '```',
@@ -705,7 +710,7 @@ function buildPrompt() {
     '- Mídia recebida (imagem, áudio, documento): ative `base64: true` no webhook para receber o arquivo em base64, ou baixe depois com `POST /chat/getBase64FromMediaMessage/' + encoded + '` enviando `{"message": {"key": {"id": "<data.key.id>"}}}`.',
     '', '## Segurança do webhook',
     'Qualquer pessoa que descubra a URL do seu webhook pode enviar eventos falsos. Proteja assim:',
-    '- Ao configurar o webhook, envie `headers` com um segredo, por exemplo `{"x-webhook-secret": "<valor longo e aleatório>"}`. O Troven repete esse cabeçalho em cada chamada.',
+    '- Ao configurar o webhook, envie `headers` com um segredo, por exemplo `{"x-webhook-secret": "<valor longo e aleatório>"}`. O Tilinq repete esse cabeçalho em cada chamada.',
     '- No seu servidor, compare o cabeçalho com o segredo guardado em variável de ambiente (comparação em tempo constante) e responda 401 se for diferente ou se faltar.',
     '- Use HTTPS na URL do webhook e não registre o segredo nem o token em logs.', '',
     '## MCP (opcional, para agentes de IA)',

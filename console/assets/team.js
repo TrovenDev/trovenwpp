@@ -38,7 +38,7 @@ function pager(total, page, onChange) {
   wrap.append(previous, node('span', 'Página ' + page + ' de ' + pages, 'muted'), next); return wrap;
 }
 function emptyState(iconName, title, text) {
-  const box = node('div', undefined, 'empty'); box.append(icon(iconName), node('h3', title), node('p', text)); return box;
+  const box = node('div', undefined, 'empty'); box.append(art(iconName), node('h3', title), node('p', text)); return box;
 }
 
 /* ---------- Selection bar ---------- */
@@ -78,7 +78,7 @@ function renderUsers() {
   const rows = found.slice((usersPage - 1) * PAGE_SIZE, usersPage * PAGE_SIZE);
   $('users-summary').textContent = usersCache.length + (usersCache.length === 1 ? ' usuário' : ' usuários') + ' neste painel.';
   list.replaceChildren();
-  if (!rows.length) { list.append(emptyState('users', query ? 'Nenhum usuário encontrado' : 'Nenhum usuário', query ? 'Mude a busca.' : 'Cadastre a primeira pessoa da equipe.')); return; }
+  if (!rows.length) { list.append(emptyState(query ? 'sem-resultados' : 'equipe', query ? 'Nenhum usuário encontrado' : 'Nenhum usuário', query ? 'Mude a busca.' : 'Cadastre a primeira pessoa da equipe.')); return; }
   for (const user of rows) {
     const editable = can('users', 'editar') && manageable(user);
     const row = node('article', undefined, 'row row-select' + (user.active ? '' : ' is-inactive') + (editable ? ' row-link' : ''));
@@ -227,7 +227,7 @@ function renderPermissions() {
   const pageCount = Math.max(1, Math.ceil(found.length / PAGE_SIZE)); permissionsPage = Math.min(permissionsPage, pageCount);
   const rows = found.slice((permissionsPage - 1) * PAGE_SIZE, permissionsPage * PAGE_SIZE);
   list.replaceChildren();
-  if (!rows.length) { list.append(emptyState('shield-check', 'Nenhum usuário encontrado', 'Mude a busca.')); return; }
+  if (!rows.length) { list.append(emptyState('sem-resultados', 'Nenhum usuário encontrado', 'Mude a busca.')); return; }
   for (const user of rows) {
     const open = !lockedReason(user);
     const row = node('article', undefined, 'row row-select row-link');
@@ -288,7 +288,7 @@ function renderPermissionEditor() {
   input.onchange = () => { draftFull = input.checked; renderPermissionEditor(); };
   total.append(node('span', 'Permissão total'), input); head.append(total); body.append(head);
   if (draftFull) {
-    const box = node('div', undefined, 'perm-full'); box.append(icon('shield-check'), node('strong', 'Acesso irrestrito'),
+    const box = node('div', undefined, 'perm-full'); box.append(art('acesso-total'), node('strong', 'Acesso irrestrito'),
       node('p', 'Esta pessoa acessa todas as telas e ações, inclusive as que forem criadas no futuro. Desligue "Permissão total" para escolher módulo a módulo.', 'muted'));
     body.append(box); return;
   }
