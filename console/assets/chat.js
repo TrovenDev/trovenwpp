@@ -19,13 +19,18 @@ window.Chat = (() => {
 
   /* ---------- Text: emoji, WhatsApp formatting and links ---------- */
   const emojiCode = (emoji, bare) => [...emoji].map(c => c.codePointAt(0).toString(16).padStart(4, '0')).filter(h => !(bare && h === 'fe0f')).join('-');
+  const EMOJI_SRC = new Map(); // emoji -> the address that worked (null: show it as text)
   function emojiImage(emoji, lazy) {
     const image = document.createElement('img');
     image.className = 'emoji'; image.alt = emoji; image.draggable = false;
-    if (lazy) image.loading = 'lazy';
+    // Decoded in the same frame, so a rebuilt bubble or list row never shows a blank emoji.
+    image.decoding = 'sync';
+    if (lazy && !EMOJI_SRC.has(emoji)) image.loading = 'lazy';
+    if (EMOJI_SRC.get(emoji) === null) return document.createTextNode(emoji);
     let attempt = 0;
-    image.onerror = () => { if (attempt++ === 0) image.src = EMOJI_CDN + emojiCode(emoji, true) + '.png'; else image.replaceWith(document.createTextNode(emoji)); };
-    image.src = EMOJI_CDN + emojiCode(emoji) + '.png';
+    image.onerror = () => { if (attempt++ === 0) image.src = EMOJI_CDN + emojiCode(emoji, true) + '.png'; else { EMOJI_SRC.set(emoji, null); image.replaceWith(document.createTextNode(emoji)); } };
+    image.onload = () => EMOJI_SRC.set(emoji, image.src);
+    image.src = EMOJI_SRC.get(emoji) || EMOJI_CDN + emojiCode(emoji) + '.png';
     return image;
   }
   function withEmoji(parent, text) {
@@ -366,7 +371,9 @@ window.Chat = (() => {
     item.append(icon(iconName)); item.onclick = handler; return item;
   }
   const SEEN_PICTURES = new Set();
-  function avatar(jid, title, picture) {
+  function avatar(jid, title, picture, reuse) {
+    const key = jid + '|' + title + '|' + picture;
+    if (reuse && state.avatars.has(key)) return state.avatars.get(key);
     const box = node('span', undefined, 'chat-avatar');
     if (isGroup(jid)) box.append(icon('users')); else box.textContent = /^[+\d]/.test(title) ? title.slice(-2) : initials(title);
     if (picture && /^https:\/\//.test(picture)) {
@@ -376,6 +383,7 @@ window.Chat = (() => {
       image.onload = () => { SEEN_PICTURES.add(picture); image.style.opacity = ''; };
       image.onerror = () => image.remove(); image.src = picture; box.append(image);
     }
+    if (reuse) state.avatars.set(key, box);
     return box;
   }
   function build() {
@@ -474,6 +482,10 @@ window.Chat = (() => {
     state.listSignature = signature;
     const items = rows.slice(0, state.limit).map(chat => {
       const title = titleOf(chat), last = chat.lastMessage;
+      // A row that did not change is put back as it was: nothing in it reloads or flashes.
+      const rowKey = JSON.stringify([chat.remoteJid, title, chat.profilePicUrl, chat.unreadCount, last?.key?.id, last?.status, rankOf(state.messages.get(last?.key?.id) || {}), chat.remoteJid === state.jid, last && withNames(summary(read(last)).text)]);
+      const known = state.rows.get(chat.remoteJid);
+      if (known?.key === rowKey) { known.used = true; return known.li; }
       const item = node('button', undefined, 'wa-chat'); item.type = 'button';
       if (chat.remoteJid === state.jid) item.setAttribute('aria-current', 'true');
       if (chat.unreadCount > 0) item.classList.add('is-unread');
@@ -491,10 +503,11 @@ window.Chat = (() => {
       second.append(preview);
       if (chat.unreadCount > 0) second.append(node('span', chat.unreadCount > 99 ? '99+' : String(chat.unreadCount), 'wa-unread'));
       text.append(first, second);
-      item.append(avatar(chat.remoteJid, title, chat.profilePicUrl), text);
+      item.append(avatar(chat.remoteJid, title, chat.profilePicUrl, true), text);
       item.onclick = () => openChat(chat.remoteJid);
-      const li = node('li'); li.append(item); return li;
+      const li = node('li'); li.append(item); state.rows.set(chat.remoteJid, {key: rowKey, li, used: true}); return li;
     });
+    for (const [jid, row] of state.rows) if (row.used) row.used = false; else state.rows.delete(jid);
     if (rows.length > state.limit) {
       const more = button('Mostrar mais conversas', 'chevron-down', 'btn-ghost'); more.onclick = () => { state.limit += 100; renderList(); };
       const li = node('li', undefined, 'wa-more'); li.append(more); items.push(li);
@@ -1357,7 +1370,7 @@ window.Chat = (() => {
   function open(name) {
     if (state?.name !== name) {
       reset();
-      state = {name, chats: [], loaded: false, filter: 'all', query: '', limit: 100, jid: null, messages: new Map(), elements: new Map(), groups: new Map(), media: new Map(), pictures: new Map(), pictureQueue: [], pictureBusy: 0, people: new Map(), asked: new Map(), participants: [], mentions: [], found: []};
+      state = {name, chats: [], loaded: false, filter: 'all', query: '', limit: 100, jid: null, messages: new Map(), elements: new Map(), groups: new Map(), media: new Map(), avatars: new Map(), rows: new Map(), pictures: new Map(), pictureQueue: [], pictureBusy: 0, people: new Map(), asked: new Map(), participants: [], mentions: [], found: []};
       build(); renderList(); toggleSend();
     }
     ui.create.hidden = !can('messages'); renderComposerState(); poll();
