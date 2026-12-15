@@ -1242,7 +1242,11 @@ export class BaileysStartupService extends ChannelStartupService {
             }
           }
 
-          messagesRaw.push(this.prepareMessage(m));
+          const prepared = this.prepareMessage(m);
+          // One message without a type would make the whole batch insert fail and drop the history.
+          if (!prepared.messageType) continue;
+
+          messagesRaw.push(prepared);
         }
 
         this.historySyncMessageCount += messagesRaw.length;
