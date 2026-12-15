@@ -573,7 +573,7 @@ window.Chat = (() => {
         if (!data?.base64) throw Error('Este arquivo não está mais disponível.');
         const url = URL.createObjectURL(blobFrom(data.base64, data.mimetype || ''));
         if (cache !== state?.media) URL.revokeObjectURL(url);
-        return {url, name: data.fileName || 'arquivo'};
+        return job.file = {url, name: data.fileName || 'arquivo'};
       });
       job.catch(() => cache.delete(id));
       cache.set(id, job);
@@ -592,12 +592,21 @@ window.Chat = (() => {
     const box = node('button', undefined, 'wa-image' + (sticker ? ' is-sticker' : '')); box.type = 'button';
     box.setAttribute('aria-label', sticker ? 'Figurinha' : 'Abrir foto');
     box.append(icon(sticker ? 'sticker' : 'image'));
-    box.load = () => media(record).then(file => {
+    const show = async file => {
       const image = node('img'); image.alt = content.text || (sticker ? 'Figurinha' : 'Foto');
-      const stick = atBottom(); image.onload = () => { if (stick) toBottom(); };
-      image.src = file.url; box.replaceChildren(image); box.onclick = () => lightbox(file.url);
-    }).catch(() => { box.replaceChildren(icon('circle-alert'), node('span', 'Indisponível. Tocar para tentar de novo.')); box.onclick = () => box.load(); });
-    observer.observe(box); return box;
+      image.src = file.url;
+      // Swap the placeholder only once the picture is decoded, so nothing flashes or jumps.
+      const stick = atBottom();
+      await image.decode().catch(() => {});
+      box.replaceChildren(image); box.classList.add('is-loaded'); box.onclick = () => lightbox(file.url);
+      if (stick) toBottom();
+    };
+    box.load = () => media(record).then(show).catch(() => { box.replaceChildren(icon('circle-alert'), node('span', 'Indisponível. Tocar para tentar de novo.')); box.onclick = () => box.load(); });
+    // A rebuilt bubble (new tick, reaction…) reuses the picture already downloaded: no placeholder in between.
+    const ready = state.media.get(record.key.id)?.file;
+    if (ready) { box.classList.add('is-loaded'); const image = node('img'); image.alt = content.text || (sticker ? 'Figurinha' : 'Foto'); image.src = ready.url; box.replaceChildren(image); box.onclick = () => lightbox(ready.url); }
+    else observer.observe(box);
+    return box;
   }
   // Video, audio and documents are only downloaded when the person asks for them.
   function onDemand(record, content) {
