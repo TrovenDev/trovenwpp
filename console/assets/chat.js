@@ -365,11 +365,15 @@ window.Chat = (() => {
     const item = node('button', undefined, 'chat-icon'); item.type = 'button'; item.title = label; item.setAttribute('aria-label', label);
     item.append(icon(iconName)); item.onclick = handler; return item;
   }
+  const SEEN_PICTURES = new Set();
   function avatar(jid, title, picture) {
     const box = node('span', undefined, 'chat-avatar');
     if (isGroup(jid)) box.append(icon('users')); else box.textContent = /^[+\d]/.test(title) ? title.slice(-2) : initials(title);
     if (picture && /^https:\/\//.test(picture)) {
-      const image = node('img'); image.alt = ''; image.referrerPolicy = 'no-referrer'; image.loading = 'lazy';
+      const image = node('img'); image.alt = ''; image.referrerPolicy = 'no-referrer';
+      // The list is rebuilt often: a picture seen before appears at once, a new one fades in over the initials.
+      if (!SEEN_PICTURES.has(picture)) { image.loading = 'lazy'; image.style.opacity = '0'; image.style.transition = 'opacity .2s'; }
+      image.onload = () => { SEEN_PICTURES.add(picture); image.style.opacity = ''; };
       image.onerror = () => image.remove(); image.src = picture; box.append(image);
     }
     return box;
