@@ -81,6 +81,36 @@ window.Chat = (() => {
     }
     return inner;
   }
+  const FLOW_NAMES = {payment_info: 'Pagar com Pix', review_and_pay: 'Revisar e pagar', review_order: 'Revisar pedido', send_location: 'Enviar localização', open_webview: 'Abrir'};
+  // Buttons, lists and templates: the text parts, the buttons and (for lists) the rows.
+  function cardOf(m) {
+    const card = {title: '', body: '', footer: '', buttons: [], list: null};
+    if (m.buttonsMessage) {
+      const b = m.buttonsMessage;
+      Object.assign(card, {title: b.text || '', body: b.contentText || '', footer: b.footerText || ''});
+      card.buttons = (b.buttons || []).map(item => ({label: item.buttonText?.displayText || '', kind: 'reply'}));
+    } else if (m.listMessage) {
+      const l = m.listMessage;
+      Object.assign(card, {title: l.title || '', body: l.description || '', footer: l.footerText || ''});
+      card.list = {label: l.buttonText || 'Ver opções', sections: (l.sections || []).map(section => ({title: section.title || '', rows: (section.rows || []).map(row => ({title: row.title || '', description: row.description || ''}))}))};
+    } else if (m.templateMessage?.hydratedTemplate) {
+      const t = m.templateMessage.hydratedTemplate;
+      Object.assign(card, {title: t.hydratedTitleText || '', body: t.hydratedContentText || '', footer: t.hydratedFooterText || ''});
+      card.buttons = (t.hydratedButtons || []).map(item => item.urlButton ? {label: item.urlButton.displayText, kind: 'link'} : item.callButton ? {label: item.callButton.displayText, kind: 'call'} : {label: item.quickReplyButton?.displayText || '', kind: 'reply'});
+    } else if (m.interactiveMessage) {
+      const i = m.interactiveMessage;
+      Object.assign(card, {title: i.header?.title || '', body: i.body?.text || '', footer: i.footer?.text || ''});
+      card.buttons = (i.nativeFlowMessage?.buttons || []).map(item => {
+        let params = {}; try { params = JSON.parse(item.buttonParamsJson || '{}'); } catch { /* label stays empty */ }
+        const kind = /url/.test(item.name) ? 'link' : /call/.test(item.name) ? 'call' : /copy/.test(item.name) ? 'copy' : 'reply';
+        const named = FLOW_NAMES[item.name] || (item.name ? item.name.replace(/^cta_/, '').replace(/_/g, ' ') : '');
+        return {label: params.display_text || params.title || named.charAt(0).toUpperCase() + named.slice(1), kind};
+      });
+      if (!card.buttons.length && i.nativeFlowMessage) card.note = 'Botões disponíveis só no celular';
+    }
+    card.buttons = card.buttons.filter(item => item.label);
+    return card;
+  }
   // Normalises any stored message into {type, text, …}.
   function read(record) {
     const m = unwrap(record.message);
@@ -99,13 +129,16 @@ window.Chat = (() => {
     if (m.contactMessage) return result('contact', {contacts: [m.contactMessage], text: m.contactMessage.displayName || 'Contato'});
     if (m.contactsArrayMessage) return result('contact', {contacts: m.contactsArrayMessage.contacts || [], text: m.contactsArrayMessage.displayName || 'Contatos'});
     const poll = m.pollCreationMessage || m.pollCreationMessageV2 || m.pollCreationMessageV3;
-    if (poll) return result('poll', {text: poll.name || 'Enquete', options: (poll.options || []).map(option => option.optionName)});
+    if (poll) return result('poll', {text: poll.name || 'Enquete', options: (poll.options || []).map(option => option.optionName), multiple: poll.selectableOptionsCount !== undefined && poll.selectableOptionsCount !== 1});
     if (m.pollUpdateMessage) return result('pollVote', {target: m.pollUpdateMessage.pollCreationMessageKey?.id, picked: (m.pollUpdateMessage.vote?.selectedOptions || []).filter(name => typeof name === 'string'), text: ''});
     if (m.reactionMessage) return result('reaction', {target: m.reactionMessage.key?.id, text: m.reactionMessage.text || ''});
     const answer = m.buttonsResponseMessage?.selectedDisplayText || m.listResponseMessage?.title || m.templateButtonReplyMessage?.selectedDisplayText || m.interactiveResponseMessage?.body?.text;
     if (answer) return result('text', {text: answer});
     const interactive = m.interactiveMessage || m.buttonsMessage || m.listMessage || m.templateMessage?.hydratedTemplate;
-    if (interactive) return result('text', {text: interactive.body?.text || interactive.contentText || interactive.hydratedContentText || interactive.description || interactive.title || 'Mensagem com botões'});
+    if (interactive) {
+      const card = cardOf(m);
+      return result('text', {text: card.body || card.title || card.list?.label || 'Mensagem com botões', card});
+    }
     if (m.protocolMessage || m.senderKeyDistributionMessage || Object.keys(m).every(key => key === 'messageContextInfo')) return result('hidden', {text: ''});
     return result('unknown', {text: ''});
   }
@@ -186,6 +219,7 @@ window.Chat = (() => {
     const rows = await api('/chat/findChats');
     if (!alive(owner)) return;
     state.chats = (Array.isArray(rows) ? rows : []).filter(chat => chat.remoteJid && chat.remoteJid !== 'status@broadcast' && !chat.remoteJid.endsWith('@newsletter') && !chat.remoteJid.endsWith('@broadcast'));
+    for (const chat of state.chats) if (!chat.profilePicUrl) chat.profilePicUrl = state.pictures.get(chat.remoteJid)?.url || chat.profilePicUrl;
     state.loaded = true; renderList(); renderHead();
     resolvePeople(state.chats.map(chat => chat.remoteJid).filter(jid => !isGroup(jid)));
   }
@@ -369,9 +403,33 @@ window.Chat = (() => {
       return !query || titleOf(chat).toLocaleLowerCase('pt-BR').includes(query) || (query.replace(/\D/g, '') && digitsOf(chat.remoteJid).includes(query.replace(/\D/g, '')));
     });
   }
+  // Photos come from WhatsApp one at a time, so a long list does not hit its rate limit.
+  function wantPictures(rows) {
+    if (!online()) return;
+    for (const chat of rows) {
+      const hit = state.pictures.get(chat.remoteJid);
+      if (chat.profilePicUrl || (hit && (hit.url || Date.now() - hit.at < 600000))) continue;
+      state.pictures.set(chat.remoteJid, {url: null, at: Date.now()});
+      state.pictureQueue.push(chat.remoteJid);
+    }
+    pumpPictures();
+  }
+  function pumpPictures() {
+    const owner = state;
+    if (!owner || owner.pictureBusy >= 2 || !owner.pictureQueue.length) return;
+    const jid = owner.pictureQueue.shift(); owner.pictureBusy++;
+    api('/chat/fetchProfilePictureUrl', 'POST', {number: jid}).then(data => {
+      const url = data?.profilePictureUrl;
+      if (!url || state !== owner) return;
+      owner.pictures.set(jid, {url, at: Date.now()});
+      const chat = owner.chats.find(item => item.remoteJid === jid);
+      if (chat) { chat.profilePicUrl = url; renderList(); }
+    }).catch(() => {}).finally(() => { owner.pictureBusy--; setTimeout(pumpPictures, 250); });
+  }
   function renderList() {
     for (const item of ui.filters.children) item.setAttribute('aria-pressed', String(item.dataset.filter === state.filter));
     const rows = visibleChats();
+    wantPictures(rows.slice(0, state.limit));
     const signature = JSON.stringify([state.found.map(record => record.key.id), state.filter, state.query, state.jid, state.limit, state.loaded, rows.slice(0, state.limit).map(chat => [chat.remoteJid, titleOf(chat), chat.profilePicUrl, chat.unreadCount, chat.lastMessage?.id, chat.lastMessage?.status])]);
     if (signature === state.listSignature) return;
     state.listSignature = signature;
@@ -387,7 +445,7 @@ window.Chat = (() => {
       const preview = node('span', undefined, 'wa-chat-preview');
       if (last) {
         const info = summary(read(last));
-        if (last.key?.fromMe) preview.append(ticks(STATUS_RANK[last.status] || 2));
+        if (last.key?.fromMe) preview.append(ticks(Math.max(2, STATUS_RANK[last.status] || 0, rankOf(state.messages.get(last.key.id) || {}))));
         if (info.icon) preview.append(icon(info.icon));
         withEmoji(preview, withNames(info.text).replace(/[*_~`]/g, '').replace(/\s+/g, ' ').slice(0, 90));
       }
@@ -547,6 +605,34 @@ window.Chat = (() => {
     box.onclick = () => jumpTo(info.stanzaId);
     return box;
   }
+  const ACTION_ICON = {link: 'external-link', call: 'circle-alert', copy: 'file-text'};
+  function cardParts(card) {
+    const parts = [];
+    if (card.footer) parts.push(withEmoji(node('span', undefined, 'wa-card-footer'), card.footer));
+    if (card.note) parts.push(node('span', card.note, 'wa-note'));
+    if (card.buttons.length || card.list) {
+      const actions = node('div', undefined, 'wa-actions');
+      for (const item of card.buttons) {
+        const action = node('div', undefined, 'wa-action is-' + item.kind);
+        if (ACTION_ICON[item.kind] && item.kind !== 'call' && item.kind !== 'copy') action.append(icon(ACTION_ICON[item.kind]));
+        action.append(withEmoji(node('span'), item.label)); actions.append(action);
+      }
+      if (card.list) {
+        const details = node('details', undefined, 'wa-list'), head = node('summary', undefined, 'wa-action');
+        head.append(icon('list'), node('span', card.list.label)); details.append(head);
+        for (const section of card.list.sections) {
+          if (section.title) details.append(withEmoji(node('strong', undefined, 'wa-list-title'), section.title));
+          for (const row of section.rows) {
+            const line = node('div', undefined, 'wa-list-row'); line.append(withEmoji(node('span'), row.title));
+            if (row.description) line.append(withEmoji(node('small'), row.description)); details.append(line);
+          }
+        }
+        actions.append(details);
+      }
+      parts.push(actions);
+    }
+    return parts;
+  }
   function messageElement(record, content, reactions, votes = new Map()) {
     const mine = !!record.key.fromMe, deleted = isDeleted(record);
     const row = node('div', undefined, 'wa-row ' + (mine ? 'is-mine' : 'is-theirs'));
@@ -569,24 +655,27 @@ window.Chat = (() => {
         const card = node('div', undefined, 'wa-card'); card.append(icon('contact'), node('span', (contact.displayName || 'Contato') + (phone ? ' · ' + phone : ''))); bubble.append(card);
       }
       if (content.type === 'poll') {
+        bubble.classList.add('is-poll');
         bubble.append(withEmoji(node('strong', undefined, 'wa-poll-title'), content.text));
-        const total = votes.size;
+        const hint = node('span', undefined, 'wa-poll-hint'); hint.append(icon('circle-check'), document.createTextNode(content.multiple ? 'Selecione uma ou mais opções' : 'Selecione uma opção')); bubble.append(hint);
+        const total = votes.size, mine = votes.get('me') || [];
         for (const option of content.options) {
-          const count = [...votes.values()].filter(picked => picked.includes(option)).length;
-          const row = withEmoji(node('div', undefined, 'wa-poll-option' + (votes.get('me')?.includes(option) ? ' is-picked' : '')), option || '');
-          if (total) {
-            row.append(node('span', String(count), 'wa-poll-count'));
-            const bar = node('span', undefined, 'wa-poll-bar'), fill = node('span'); fill.style.width = Math.round(count / total * 100) + '%'; bar.append(fill); row.append(bar);
-          }
-          bubble.append(row);
+          const count = [...votes.values()].filter(picked => picked.includes(option)).length, chosen = mine.includes(option);
+          const line = node('div', undefined, 'wa-poll-option' + (chosen ? ' is-picked' : ''));
+          const mark = node('span', undefined, 'wa-poll-mark'); if (chosen) mark.append(icon('check'));
+          const label = withEmoji(node('span', undefined, 'wa-poll-label'), option || '');
+          const bar = node('span', undefined, 'wa-poll-bar'), fill = node('span'); fill.style.width = (total ? Math.round(count / total * 100) : 0) + '%'; bar.append(fill);
+          line.append(mark, label, node('span', String(count), 'wa-poll-count'), bar); bubble.append(line);
         }
-        if (total) bubble.append(node('span', total === 1 ? '1 voto' : total + ' votos', 'wa-note'));
+        bubble.append(node('span', total === 0 ? 'Nenhum voto ainda' : total === 1 ? '1 voto' : total + ' votos', 'wa-poll-total'));
       }
       if (content.type === 'unknown') bubble.append(node('p', 'Mensagem não suportada aqui. Veja no celular.', 'wa-deleted'));
+      if (content.card?.title && content.card.body) bubble.append(withEmoji(node('strong', undefined, 'wa-card-title'), content.card.title));
       if (content.text && ['text', 'image', 'video', 'document'].includes(content.type)) {
         const only = content.type === 'text' && /^(\s*(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|️|‍)){1,9}\s*$/u.test(content.text) && (content.text.match(EMOJI_RE) || []).length <= 3;
         bubble.append(richText(node('p', undefined, only ? 'wa-text is-big' : 'wa-text'), content.text));
       }
+      if (content.card) bubble.append(...cardParts(content.card));
     }
     const meta = node('span', undefined, 'wa-meta');
     if (statuses(record).includes('EDITED')) meta.append(node('span', 'editada'));
@@ -1150,7 +1239,7 @@ window.Chat = (() => {
   function open(name) {
     if (state?.name !== name) {
       reset();
-      state = {name, chats: [], loaded: false, filter: 'all', query: '', limit: 100, jid: null, messages: new Map(), elements: new Map(), groups: new Map(), media: new Map(), people: new Map(), asked: new Map(), participants: [], mentions: [], found: []};
+      state = {name, chats: [], loaded: false, filter: 'all', query: '', limit: 100, jid: null, messages: new Map(), elements: new Map(), groups: new Map(), media: new Map(), pictures: new Map(), pictureQueue: [], pictureBusy: 0, people: new Map(), asked: new Map(), participants: [], mentions: [], found: []};
       build(); renderList(); toggleSend();
     }
     ui.create.hidden = !can('messages'); renderComposerState(); poll();

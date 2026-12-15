@@ -211,7 +211,7 @@ export function buildTrovenAccountsRouter({
     ['DELETE', /^\/instance\/delete\/[^/]+$/, 'instances', 'excluir'],
     ['POST', messages, 'messages', 'ver'],
     ['GET', /^\/group\/(fetchAllGroups|participants)\/[^/]+$/, 'chat', 'ver'],
-    ['POST', /^\/chat\/(findChats|findMessages|searchMessages|resolveContacts|getBase64FromMediaMessage|markMessageAsRead)\/[^/]+$/, 'chat', 'ver'],
+    ['POST', /^\/chat\/(findChats|findMessages|searchMessages|resolveContacts|fetchProfilePictureUrl|getBase64FromMediaMessage|markMessageAsRead)\/[^/]+$/, 'chat', 'ver'],
     ['POST', /^\/chat\/(archiveChat|markChatUnread)\/[^/]+$/, 'chat', 'editar'],
     ['DELETE', /^\/chat\/(deleteChat|deleteMessageForEveryone)\/[^/]+$/, 'chat', 'excluir'],
     ['POST', /^\/chat\/updateMessage\/[^/]+$/, 'messages', 'ver'],

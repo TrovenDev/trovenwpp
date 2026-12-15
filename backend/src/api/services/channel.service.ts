@@ -892,10 +892,43 @@ export class ChannelStartupService {
         };
       });
 
-      return mappedResults;
+      return this.mergeAliasedChats(mappedResults);
     }
 
     return [];
+  }
+
+  // The same person can be stored under a phone id and a hidden (@lid) id; the list shows them once.
+  private mergeAliasedChats(items: any[]) {
+    const merged: any[] = [];
+    const byId = new Map<string, any>();
+    const isHidden = (jid: string) => String(jid).endsWith('@lid');
+    for (const item of items) {
+      const ids = [item.remoteJid, item.lastMessage?.key?.remoteJidAlt].filter(Boolean);
+      const existing = ids.map((id) => byId.get(id)).find(Boolean);
+      if (!existing) {
+        merged.push(item);
+        ids.forEach((id) => byId.set(id, item));
+        continue;
+      }
+      const newer = new Date(item.updatedAt) > new Date(existing.updatedAt) ? item : existing;
+      const preferred = isHidden(existing.remoteJid) && !isHidden(item.remoteJid) ? item : existing;
+      Object.assign(existing, {
+        remoteJid: preferred.remoteJid,
+        updatedAt: newer.updatedAt,
+        lastMessage: newer.lastMessage,
+        // Archiving from the panel changes the row that is shown, so that row decides.
+        archived: preferred.archived,
+        unreadCount: (existing.unreadCount || 0) + (item.unreadCount || 0),
+        pushName: existing.pushName || item.pushName,
+        profilePicUrl: existing.profilePicUrl || item.profilePicUrl,
+        chatName: existing.chatName || item.chatName,
+        id: existing.id || item.id,
+        isSaved: existing.isSaved || item.isSaved,
+      });
+      ids.forEach((id) => byId.set(id, existing));
+    }
+    return merged;
   }
 
   // Who is behind each id: the best known name and the phone number, also for hidden (@lid) ids.
