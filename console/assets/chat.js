@@ -100,6 +100,7 @@ window.Chat = (() => {
     if (m.contactsArrayMessage) return result('contact', {contacts: m.contactsArrayMessage.contacts || [], text: m.contactsArrayMessage.displayName || 'Contatos'});
     const poll = m.pollCreationMessage || m.pollCreationMessageV2 || m.pollCreationMessageV3;
     if (poll) return result('poll', {text: poll.name || 'Enquete', options: (poll.options || []).map(option => option.optionName)});
+    if (m.pollUpdateMessage) return result('pollVote', {target: m.pollUpdateMessage.pollCreationMessageKey?.id, picked: (m.pollUpdateMessage.vote?.selectedOptions || []).filter(name => typeof name === 'string'), text: ''});
     if (m.reactionMessage) return result('reaction', {target: m.reactionMessage.key?.id, text: m.reactionMessage.text || ''});
     const answer = m.buttonsResponseMessage?.selectedDisplayText || m.listResponseMessage?.title || m.templateButtonReplyMessage?.selectedDisplayText || m.interactiveResponseMessage?.body?.text;
     if (answer) return result('text', {text: answer});
@@ -112,6 +113,7 @@ window.Chat = (() => {
   function summary(content) {
     if (content.type === 'reaction') return {text: content.text ? 'Reagiu com ' + content.text : 'Removeu a reação'};
     if (content.type === 'text') return {text: content.text};
+    if (content.type === 'pollVote') return {icon: 'chart-bar', text: content.picked.length ? 'Votou em ' + content.picked.join(', ') : 'Votou na enquete'};
     const entry = SUMMARY[content.type];
     if (!entry) return {text: content.type === 'hidden' ? '' : 'Mensagem não suportada'};
     return {icon: entry[0], text: content.text || (content.type === 'document' ? content.name : entry[1])};
@@ -545,7 +547,7 @@ window.Chat = (() => {
     box.onclick = () => jumpTo(info.stanzaId);
     return box;
   }
-  function messageElement(record, content, reactions) {
+  function messageElement(record, content, reactions, votes = new Map()) {
     const mine = !!record.key.fromMe, deleted = isDeleted(record);
     const row = node('div', undefined, 'wa-row ' + (mine ? 'is-mine' : 'is-theirs'));
     const bubble = node('div', undefined, 'wa-bubble');
@@ -568,7 +570,17 @@ window.Chat = (() => {
       }
       if (content.type === 'poll') {
         bubble.append(withEmoji(node('strong', undefined, 'wa-poll-title'), content.text));
-        for (const option of content.options) bubble.append(withEmoji(node('div', undefined, 'wa-poll-option'), option || ''));
+        const total = votes.size;
+        for (const option of content.options) {
+          const count = [...votes.values()].filter(picked => picked.includes(option)).length;
+          const row = withEmoji(node('div', undefined, 'wa-poll-option' + (votes.get('me')?.includes(option) ? ' is-picked' : '')), option || '');
+          if (total) {
+            row.append(node('span', String(count), 'wa-poll-count'));
+            const bar = node('span', undefined, 'wa-poll-bar'), fill = node('span'); fill.style.width = Math.round(count / total * 100) + '%'; bar.append(fill); row.append(bar);
+          }
+          bubble.append(row);
+        }
+        if (total) bubble.append(node('span', total === 1 ? '1 voto' : total + ' votos', 'wa-note'));
       }
       if (content.type === 'unknown') bubble.append(node('p', 'Mensagem não suportada aqui. Veja no celular.', 'wa-deleted'));
       if (content.text && ['text', 'image', 'video', 'document'].includes(content.type)) {
@@ -597,13 +609,17 @@ window.Chat = (() => {
     row.append(bubble); return row;
   }
   function renderMessages(forceBottom = false) {
-    const records = ordered(), reactions = new Map(), visible = [];
+    const records = ordered(), reactions = new Map(), polls = new Map(), visible = [];
     for (const record of records) {
       const content = read(record);
       if (content.type === 'reaction') {
         const who = record.key.fromMe ? 'me' : senderIds(record)[0] || record.key.remoteJid;
         if (!reactions.has(content.target)) reactions.set(content.target, new Map());
         if (content.text) reactions.get(content.target).set(who, content.text); else reactions.get(content.target).delete(who);
+      } else if (content.type === 'pollVote') {
+        const who = record.key.fromMe ? 'me' : senderIds(record)[0] || record.key.remoteJid;
+        if (!polls.has(content.target)) polls.set(content.target, new Map());
+        if (content.picked.length) polls.get(content.target).set(who, content.picked); else polls.get(content.target).delete(who);
       } else if (content.type !== 'hidden') visible.push([record, content]);
     }
     if (isGroup(state.jid)) for (const record of records) if (!record.key.fromMe && usableName(record.pushName)) learn(senderIds(record), {name: record.pushName});
@@ -621,11 +637,11 @@ window.Chat = (() => {
         if (!state.elements.has('day:' + label)) state.elements.set('day:' + label, {element: node('div', label, 'wa-day')});
         nodes.push(state.elements.get('day:' + label).element);
       }
-      const list = [...(reactions.get(id)?.entries() || [])];
-      const signature = JSON.stringify([record.message, statuses(record), list, record.key.deleted, state.messages.has(content.info?.stanzaId), isGroup(state.jid) && author(record), withNames(content.text || "")]);
+      const list = [...(reactions.get(id)?.entries() || [])], votes = polls.get(id) || new Map();
+      const signature = JSON.stringify([record.message, statuses(record), list, [...votes], record.key.deleted, state.messages.has(content.info?.stanzaId), isGroup(state.jid) && author(record), withNames(content.text || "")]);
       let entry = state.elements.get(id);
       if (!entry || entry.signature !== signature) {
-        const element = messageElement(record, content, list);
+        const element = messageElement(record, content, list, votes);
         entry?.element.replaceWith(element);
         entry = {element, signature}; state.elements.set(id, entry);
       }
