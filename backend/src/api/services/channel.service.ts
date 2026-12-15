@@ -892,19 +892,29 @@ export class ChannelStartupService {
         };
       });
 
-      return this.mergeAliasedChats(mappedResults);
+      return await this.mergeAliasedChats(mappedResults);
     }
 
     return [];
   }
 
   // The same person can be stored under a phone id and a hidden (@lid) id; the list shows them once.
-  private mergeAliasedChats(items: any[]) {
+  private async mergeAliasedChats(items: any[]) {
     const merged: any[] = [];
     const byId = new Map<string, any>();
     const isHidden = (jid: string) => String(jid).endsWith('@lid');
+    const people = items.map((item) => item.remoteJid).filter((jid) => /@(lid|s\.whatsapp\.net)$/.test(jid));
+    const other = new Map<string, string>();
+    // What WhatsApp itself maps, and what any stored message of the chat says.
+    await Promise.all(
+      people.map(async (jid) => {
+        const found = await this.alternateJid(jid);
+        if (found) other.set(jid, found);
+      }),
+    );
+    for (const pair of await this.storedAliases(people)) if (!other.has(pair.remoteJid)) other.set(pair.remoteJid, pair.remoteJidAlt);
     for (const item of items) {
-      const ids = [item.remoteJid, item.lastMessage?.key?.remoteJidAlt].filter(Boolean);
+      const ids = [item.remoteJid, item.lastMessage?.key?.remoteJidAlt, other.get(item.remoteJid)].filter(Boolean);
       const existing = ids.map((id) => byId.get(id)).find(Boolean);
       if (!existing) {
         merged.push(item);
@@ -929,6 +939,22 @@ export class ChannelStartupService {
       ids.forEach((id) => byId.set(id, existing));
     }
     return merged;
+  }
+
+  private async storedAliases(jids: string[]): Promise<{ remoteJid: string; remoteJidAlt: string }[]> {
+    if (!jids.length) return [];
+    const list = Prisma.join(jids);
+    if (this.configService.get<Database>('DATABASE').PROVIDER === 'mysql') {
+      const field = (name: string) => Prisma.raw(`JSON_UNQUOTE(JSON_EXTRACT(\`key\`, '$.${name}'))`);
+      return await this.prismaRepository.$queryRaw<{ remoteJid: string; remoteJidAlt: string }[]>`
+        SELECT DISTINCT ${field('remoteJid')} AS remoteJid, ${field('remoteJidAlt')} AS remoteJidAlt
+        FROM Message WHERE instanceId = ${this.instanceId}
+        AND ${field('remoteJid')} IN (${list}) AND ${field('remoteJidAlt')} IS NOT NULL`;
+    }
+    return await this.prismaRepository.$queryRaw<{ remoteJid: string; remoteJidAlt: string }[]>`
+      SELECT DISTINCT "key"->>'remoteJid' AS "remoteJid", "key"->>'remoteJidAlt' AS "remoteJidAlt"
+      FROM "Message" WHERE "instanceId" = ${this.instanceId}
+      AND "key"->>'remoteJid' IN (${list}) AND "key"->>'remoteJidAlt' IS NOT NULL`;
   }
 
   // Who is behind each id: the best known name and the phone number, also for hidden (@lid) ids.

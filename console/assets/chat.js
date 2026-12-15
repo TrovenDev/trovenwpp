@@ -75,7 +75,7 @@ window.Chat = (() => {
   function unwrap(message) {
     let inner = message || {};
     for (let depth = 0; depth < 4; depth++) {
-      const wrapper = inner.ephemeralMessage || inner.viewOnceMessage || inner.viewOnceMessageV2 || inner.viewOnceMessageV2Extension || inner.editedMessage || (inner.documentWithCaptionMessage?.message && inner.documentWithCaptionMessage);
+      const wrapper = inner.ephemeralMessage || inner.viewOnceMessage || inner.viewOnceMessageV2 || inner.viewOnceMessageV2Extension || inner.editedMessage || inner.deviceSentMessage || inner.groupMentionedMessage || inner.associatedChildMessage || inner.botInvokeMessage || inner.questionMessage || inner.statusAddYours || (inner.documentWithCaptionMessage?.message && inner.documentWithCaptionMessage);
       if (!wrapper?.message) break;
       inner = wrapper.message;
     }
@@ -139,13 +139,41 @@ window.Chat = (() => {
       const card = cardOf(m);
       return result('text', {text: card.body || card.title || card.list?.label || 'Mensagem com botões', card});
     }
-    if (m.protocolMessage || m.senderKeyDistributionMessage || Object.keys(m).every(key => key === 'messageContextInfo')) return result('hidden', {text: ''});
-    return result('unknown', {text: ''});
+    if (m.lottieStickerMessage) return result('sticker', {text: ''});
+    // Everything else WhatsApp can send: a short line that says what it is, instead of "not supported".
+    const note = notice(m);
+    if (note) return result('notice', {text: note});
+    if (Object.keys(m).every(key => TECHNICAL.has(key))) return result('hidden', {text: ''});
+    const kind = Object.keys(m).find(key => !TECHNICAL.has(key)) || record.messageType || 'desconhecido';
+    return result('unknown', {text: '', kind});
+  }
+  // Messages that only carry protocol data for the apps, never something to read.
+  const TECHNICAL = new Set(['messageContextInfo', 'protocolMessage', 'senderKeyDistributionMessage', 'fastRatchetKeySenderKeyDistributionMessage', 'encReactionMessage', 'peerDataOperationRequestMessage', 'peerDataOperationRequestResponseMessage', 'appStateSyncKeyShare', 'appStateSyncKeyRequest', 'appStateFatalExceptionNotification', 'initialSecurityNotificationSettingSync', 'historySyncNotification', 'encEventUpdateMessage', 'secretEncryptedMessage', 'albumMessage', 'placeholderMessage', 'limitSharingMessage', 'requestWelcomeMessageMetadata', 'botFeedbackMessage', 'bcallMessage', 'messageHistoryBundle', 'messageHistoryNotice']);
+  function notice(m) {
+    if (m.pinInChatMessage) return m.pinInChatMessage.type === 2 ? 'Desafixou uma mensagem' : 'Fixou uma mensagem';
+    if (m.keepInChatMessage) return m.keepInChatMessage.keepType === 2 ? 'Desfez o salvamento de uma mensagem temporária' : 'Salvou uma mensagem temporária';
+    if (m.eventMessage) return 'Evento: ' + (m.eventMessage.name || 'sem nome');
+    if (m.groupInviteMessage) return 'Convite para o grupo ' + (m.groupInviteMessage.groupName || '');
+    if (m.callLogMesssage || m.callLogMessage) return 'Chamada de voz ou vídeo';
+    if (m.scheduledCallCreationMessage) return 'Chamada agendada: ' + (m.scheduledCallCreationMessage.title || '');
+    if (m.scheduledCallEditMessage) return 'Chamada agendada alterada';
+    if (m.orderMessage) return 'Pedido: ' + (m.orderMessage.itemCount || 1) + ' item(ns)' + (m.orderMessage.message ? ' — ' + m.orderMessage.message : '');
+    if (m.productMessage) return 'Produto: ' + (m.productMessage.product?.title || 'catálogo');
+    if (m.requestPaymentMessage) return 'Pedido de pagamento';
+    if (m.sendPaymentMessage) return 'Pagamento enviado';
+    if (m.cancelPaymentRequestMessage || m.declinePaymentRequestMessage) return 'Pedido de pagamento cancelado';
+    if (m.groupStatusMentionMessage || m.statusMentionMessage) return 'Mencionou o grupo em um status';
+    if (m.newsletterAdminInviteMessage) return 'Convite para administrar um canal';
+    if (m.requestPhoneNumberMessage) return 'Pediu o número de telefone';
+    if (m.stickerPackMessage) return 'Pacote de figurinhas';
+    if (m.chat) return 'Conversa compartilhada';
+    if (m.highlyStructuredMessage) return m.highlyStructuredMessage.hydratedHsm?.hydratedTemplate?.hydratedContentText || 'Mensagem de modelo';
+    return '';
   }
   const SUMMARY = {image: ['image', 'Foto'], video: ['video', 'Vídeo'], audio: ['mic', 'Áudio'], document: ['file-text', 'Documento'], sticker: ['sticker', 'Figurinha'], location: ['map-pin', 'Localização'], contact: ['contact', 'Contato'], poll: ['chart-bar', 'Enquete']};
   function summary(content) {
     if (content.type === 'reaction') return {text: content.text ? 'Reagiu com ' + content.text : 'Removeu a reação'};
-    if (content.type === 'text') return {text: content.text};
+    if (content.type === 'text' || content.type === 'notice') return {text: content.text};
     if (content.type === 'pollVote') return {icon: 'chart-bar', text: content.picked.length ? 'Votou em ' + content.picked.join(', ') : 'Votou na enquete'};
     const entry = SUMMARY[content.type];
     if (!entry) return {text: content.type === 'hidden' ? '' : 'Mensagem não suportada'};
@@ -153,12 +181,18 @@ window.Chat = (() => {
   }
   const digitsOf = jid => String(jid).split('@')[0].split(':')[0];
   function formatNumber(jid) {
-    if (String(jid).endsWith('@lid')) return 'Contato ' + digitsOf(jid).slice(-4);
+    if (String(jid).endsWith('@lid')) return 'Número oculto';
     const number = digitsOf(jid);
     const brazil = number.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
     return brazil ? '+55 ' + brazil[1] + ' ' + brazil[2] + '-' + brazil[3] : '+' + number;
   }
   const isGroup = jid => jid.endsWith('@g.us');
+  // A message carries both ids of a person: the hidden one (@lid) and the phone.
+  function learnPair(first, second) {
+    const ids = [first, second].filter(Boolean).map(String);
+    const hidden = ids.find(id => id.endsWith('@lid')), phone = ids.find(id => id.endsWith('@s.whatsapp.net'));
+    if (hidden && phone) learn([hidden, phone], {phone});
+  }
   const usableName = name => !!name && name !== 'Você' && !/^[+\d\s().-]+$/.test(name);
   // Group members are known by phone and by a hidden id (@lid); both point to the same person.
   function learn(ids, data) {
@@ -219,6 +253,7 @@ window.Chat = (() => {
     const rows = await api('/chat/findChats');
     if (!alive(owner)) return;
     state.chats = (Array.isArray(rows) ? rows : []).filter(chat => chat.remoteJid && chat.remoteJid !== 'status@broadcast' && !chat.remoteJid.endsWith('@newsletter') && !chat.remoteJid.endsWith('@broadcast'));
+    for (const chat of state.chats) learnPair(chat.remoteJid, chat.lastMessage?.key?.remoteJidAlt);
     for (const chat of state.chats) if (!chat.profilePicUrl) chat.profilePicUrl = state.pictures.get(chat.remoteJid)?.url || chat.profilePicUrl;
     state.loaded = true; renderList(); renderHead();
     resolvePeople(state.chats.map(chat => chat.remoteJid).filter(jid => !isGroup(jid)));
@@ -483,7 +518,7 @@ window.Chat = (() => {
     state.headSignature = signature;
     const back = iconAction('Voltar às conversas', 'chevron-down', closeConversation); back.classList.add('wa-back');
     const text = node('div', undefined, 'wa-head-text');
-    text.append(withEmoji(node('strong'), title), node('span', isGroup(chat.remoteJid) ? 'Grupo' : formatNumber(chat.remoteJid)));
+    text.append(withEmoji(node('strong'), title), node('span', isGroup(chat.remoteJid) ? 'Grupo' : formatNumber(state.people.get(digitsOf(chat.remoteJid))?.phone || chat.remoteJid)));
     const more = iconAction('Opções da conversa', 'ellipsis-vertical', () => {
       const actions = [];
       if (can('chat', 'editar')) {
@@ -669,7 +704,8 @@ window.Chat = (() => {
         }
         bubble.append(node('span', total === 0 ? 'Nenhum voto ainda' : total === 1 ? '1 voto' : total + ' votos', 'wa-poll-total'));
       }
-      if (content.type === 'unknown') bubble.append(node('p', 'Mensagem não suportada aqui. Veja no celular.', 'wa-deleted'));
+      if (content.type === 'notice') bubble.append(node('p', content.text, 'wa-notice'));
+      if (content.type === 'unknown') bubble.append(node('p', 'Mensagem não suportada aqui (' + content.kind + '). Veja no celular.', 'wa-deleted'));
       if (content.card?.title && content.card.body) bubble.append(withEmoji(node('strong', undefined, 'wa-card-title'), content.card.title));
       if (content.text && ['text', 'image', 'video', 'document'].includes(content.type)) {
         const only = content.type === 'text' && /^(\s*(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|️|‍)){1,9}\s*$/u.test(content.text) && (content.text.match(EMOJI_RE) || []).length <= 3;
@@ -683,9 +719,17 @@ window.Chat = (() => {
     if (mine && !deleted) meta.append(ticks(Math.max(rankOf(record), 2)));
     bubble.append(meta);
     if (!deleted) {
-      const options = iconAction('Opções da mensagem', 'chevron-down', () => messageMenu(options, record, content)); options.className = 'wa-options';
-      bubble.append(options);
-      bubble.oncontextmenu = event => { if (!event.target.closest('a')) { event.preventDefault(); messageMenu(options, record, content); } };
+      // Right click opens the actions; on a touch screen a long press does.
+      bubble.oncontextmenu = event => { if (!event.target.closest('a')) { event.preventDefault(); messageMenu(pointAnchor(event.clientX, event.clientY), record, content); } };
+      let hold = null, origin = null;
+      const release = () => { clearTimeout(hold); hold = null; };
+      bubble.onpointerdown = event => {
+        if (event.pointerType !== 'touch' || event.target.closest('a, button')) return;
+        origin = [event.clientX, event.clientY];
+        hold = setTimeout(() => { hold = null; messageMenu(pointAnchor(origin[0], origin[1]), record, content); }, 500);
+      };
+      bubble.onpointermove = event => { if (hold && Math.hypot(event.clientX - origin[0], event.clientY - origin[1]) > 10) release(); };
+      bubble.onpointerup = bubble.onpointercancel = release;
     }
     if (reactions.length) {
       const emojis = new Set(reactions.map(([, emoji]) => emoji));
@@ -711,6 +755,7 @@ window.Chat = (() => {
         if (content.picked.length) polls.get(content.target).set(who, content.picked); else polls.get(content.target).delete(who);
       } else if (content.type !== 'hidden') visible.push([record, content]);
     }
+    for (const record of records) learnPair(record.key.remoteJid, record.key.remoteJidAlt);
     if (isGroup(state.jid)) for (const record of records) if (!record.key.fromMe && usableName(record.pushName)) learn(senderIds(record), {name: record.pushName});
     state.reactions = reactions;
     if (isGroup(state.jid)) resolvePeople(records.flatMap(record => record.key.fromMe ? [] : senderIds(record).slice(0, 1))
@@ -750,10 +795,11 @@ window.Chat = (() => {
     for (const item of document.querySelectorAll('.wa-menu, .wa-picker')) item.remove();
     pickerUse = null;
   }
+  const pointAnchor = (x, y) => ({point: true, getBoundingClientRect: () => ({left: x, right: x, top: y, bottom: y})});
   function place(panel, anchor) {
     document.body.append(panel);
     const box = anchor.getBoundingClientRect(), width = panel.offsetWidth, height = panel.offsetHeight;
-    panel.style.left = Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8)) + 'px';
+    panel.style.left = Math.max(8, Math.min(anchor.point ? box.left : box.right - width, window.innerWidth - width - 8)) + 'px';
     panel.style.top = Math.max(8, box.bottom + height + 8 < window.innerHeight ? box.bottom + 4 : box.top - height - 4) + 'px';
   }
   function menu(anchor, actions, extra) {
@@ -976,15 +1022,20 @@ window.Chat = (() => {
     const file = node('input'); file.type = 'file'; file.hidden = true;
     file.onchange = () => { attach(file.files[0], file.dataset.kind); file.value = ''; };
     const choose = (kind, accept) => { file.dataset.kind = kind; file.accept = accept; file.click(); };
-    const input = node('textarea'); input.rows = 1; input.placeholder = 'Digite uma mensagem'; input.setAttribute('aria-label', 'Mensagem'); input.maxLength = 4096;
-    input.oninput = () => { grow(); toggleSend(); suggest(); };
+    const input = emojiEditor(4096); input.placeholder = 'Digite uma mensagem'; input.setAttribute('aria-label', 'Mensagem');
+    input.oninput = event => { input.refresh(event); grow(); toggleSend(); suggest(); };
     input.onblur = () => setTimeout(hideSuggestions, 150);
     input.onkeydown = event => {
       if (mentionKeys(event)) return;
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && matchMedia('(pointer: fine)').matches) { event.preventDefault(); submit(); }
       if (event.key === 'Escape') { resetContext(); closeMenus(); }
     };
-    input.onpaste = event => { const pasted = [...event.clipboardData.files][0]; if (pasted) { event.preventDefault(); attach(pasted); } };
+    input.onpaste = event => {
+      event.preventDefault();
+      const pasted = [...event.clipboardData.files][0];
+      if (pasted) attach(pasted); else { input.setRangeText(event.clipboardData.getData('text/plain'), input.selectionStart, input.selectionEnd, 'end'); grow(); toggleSend(); }
+    };
+    input.ondrop = event => event.preventDefault();
     const send = iconAction('Enviar', 'send', () => submit()); send.classList.add('wa-send');
     const mic = iconAction('Gravar áudio', 'mic', () => record()); mic.classList.add('wa-send');
     const recording = node('div', undefined, 'wa-recording'); recording.hidden = true;
@@ -994,7 +1045,61 @@ window.Chat = (() => {
     ui = Object.assign(ui || {}, {composer, context, offline, bar, emoji, clip, input, send, mic, recording, mentions});
     return composer;
   }
-  function grow() { ui.input.style.height = 'auto'; ui.input.style.height = Math.min(ui.input.scrollHeight, 140) + 'px'; }
+  // The message box: plain text, but emoji are drawn as the same iOS images used in the conversation.
+  // It answers like a textarea (value, selectionStart/End, setRangeText, placeholder) so the rest of the composer stays the same.
+  function emojiEditor(maxLength) {
+    const box = node('div', undefined, 'wa-input');
+    box.setAttribute('role', 'textbox'); box.setAttribute('aria-multiline', 'true'); box.tabIndex = 0;
+    try { box.contentEditable = 'plaintext-only'; } catch { box.contentEditable = 'true'; }
+    if (box.contentEditable !== 'plaintext-only') box.contentEditable = 'true';
+    let caret = [0, 0];
+    const textOf = root => { let text = ''; for (const child of root.childNodes) text += child.nodeType === 3 ? child.data : child.nodeName === 'IMG' ? child.alt : child.nodeName === 'BR' ? '\n' : (text && child.nodeName === 'DIV' ? '\n' : '') + textOf(child); return text; };
+    const inside = () => { const selection = getSelection(); return selection.rangeCount && box.contains(selection.getRangeAt(0).startContainer) ? selection.getRangeAt(0) : null; };
+    const offsetAt = (container, offset) => { const range = document.createRange(); range.setStart(box, 0); range.setEnd(container, offset); const holder = node('div'); holder.append(range.cloneContents()); return textOf(holder).length; };
+    const remember = () => { const range = inside(); if (range) caret = [offsetAt(range.startContainer, range.startOffset), offsetAt(range.endContainer, range.endOffset)]; };
+    function placeCaret(position) {
+      let left = position, target = null;
+      for (const child of box.childNodes) {
+        const size = child.nodeType === 3 ? child.data.length : (child.alt || '').length;
+        if (child.nodeType === 3 && left <= size) { target = [child, left]; break; }
+        if (child.nodeType !== 3 && left < size) { target = [box, [...box.childNodes].indexOf(child)]; break; }
+        left -= size;
+      }
+      const range = document.createRange();
+      if (target) range.setStart(...target); else range.setStart(box, box.childNodes.length);
+      range.collapse(true);
+      const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
+      caret = [position, position];
+    }
+    function render(text, position) {
+      box.replaceChildren(); withEmoji(box, String(text).slice(0, maxLength));
+      if (document.activeElement === box || position !== undefined) placeCaret(position ?? String(text).length);
+    }
+    Object.defineProperties(box, {
+      value: {get: () => textOf(box), set: text => { render(text || '', document.activeElement === box ? String(text || '').length : undefined); caret = [String(text || '').length, String(text || '').length]; }},
+      selectionStart: {get: () => { remember(); return caret[0]; }},
+      selectionEnd: {get: () => { remember(); return caret[1]; }},
+      placeholder: {get: () => box.dataset.placeholder || '', set: text => { box.dataset.placeholder = text; }},
+    });
+    box.setRangeText = (text, start, end) => {
+      const value = textOf(box), next = (value.slice(0, start) + text + value.slice(end)).slice(0, maxLength);
+      box.focus({preventScroll: true}); render(next, Math.min(start + text.length, next.length));
+    };
+    // Typed or pasted emoji become images; the caret stays where it was.
+    box.refresh = event => {
+      if (event?.isComposing) return;
+      const value = textOf(box);
+      const typedEmoji = [...box.childNodes].some(child => child.nodeType === 3 && new RegExp(EMOJI_RE.source, 'u').test(child.data));
+      if (!value || (!box.textContent && !box.querySelector('img'))) { box.replaceChildren(); return; }
+      if (typedEmoji || value.length > maxLength || box.querySelector('div, span, b, i, font')) { remember(); render(value, Math.min(caret[1], maxLength)); }
+    };
+    box.addEventListener('keyup', remember); box.addEventListener('mouseup', remember); box.addEventListener('blur', remember);
+    box.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && event.shiftKey) { event.preventDefault(); remember(); box.setRangeText('\n', caret[0], caret[1]); box.oninput?.({}); }
+    });
+    return box;
+  }
+  function grow() { ui.input.scrollTop = ui.input.scrollHeight; }
   function toggleSend() {
     const typing = !!ui.input.value.trim() || !!state?.attachment || !!state?.editing;
     const recording = !!state?.recorder;
@@ -1257,7 +1362,7 @@ window.Chat = (() => {
 
   document.addEventListener('click', event => {
     // A button inside a menu may replace it with another panel; its click has already left the page.
-    if (event.target.isConnected && !event.target.closest('.wa-menu, .wa-picker, .wa-options, .wa-head .chat-icon, .wa-bar .chat-icon')) closeMenus();
+    if (event.target.isConnected && !event.target.closest('.wa-menu, .wa-picker, .wa-head .chat-icon, .wa-bar .chat-icon')) closeMenus();
   });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMenus(); });
   document.addEventListener('visibilitychange', () => { if (state && !document.hidden) poll(); });
